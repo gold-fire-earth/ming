@@ -1,0 +1,354 @@
+{
+  "method": "三枚铜钱（种子可复现）",
+  "seed": 949019,
+  "lines": [
+    7,
+    7,
+    8,
+    6,
+    7,
+    9
+  ],
+  "cast_at": "2026-11-27T10:20:00+08:00",
+  "chart": {
+    "schema_version": "liuyao_chart.v1",
+    "cast_time": "2026-11-27T10:20:00+08:00",
+    "timezone": "Asia/Shanghai",
+    "four_pillars": {
+      "year": "丙午",
+      "month": "己亥",
+      "day": "乙巳",
+      "hour": "辛巳"
+    },
+    "month_branch": "亥",
+    "day_pillar": "乙巳",
+    "xunkong": [
+      "寅",
+      "卯"
+    ],
+    "palace": {
+      "gua": "艮",
+      "element": "土",
+      "type": "游魂",
+      "shi_position": 4,
+      "ying_position": 1
+    },
+    "primary": {
+      "bits": "110011",
+      "name": "风泽中孚",
+      "upper_trigram": "巽",
+      "lower_trigram": "兑",
+      "lines": [
+        {
+          "position": 1,
+          "value": 7,
+          "yin_yang": "yang",
+          "changing": false,
+          "changing_label": null,
+          "najia": "丁巳",
+          "heavenly_stem": "丁",
+          "earthly_branch": "巳",
+          "element": "火",
+          "relative": "父母",
+          "spirit": "青龙",
+          "shi_ying": "应",
+          "hidden_spirit": null
+        },
+        {
+          "position": 2,
+          "value": 7,
+          "yin_yang": "yang",
+          "changing": false,
+          "changing_label": null,
+          "najia": "丁卯",
+          "heavenly_stem": "丁",
+          "earthly_branch": "卯",
+          "element": "木",
+          "relative": "官鬼",
+          "spirit": "朱雀",
+          "shi_ying": null,
+          "hidden_spirit": null
+        },
+        {
+          "position": 3,
+          "value": 8,
+          "yin_yang": "yin",
+          "changing": false,
+          "changing_label": null,
+          "najia": "丁丑",
+          "heavenly_stem": "丁",
+          "earthly_branch": "丑",
+          "element": "土",
+          "relative": "兄弟",
+          "spirit": "勾陈",
+          "shi_ying": null,
+          "hidden_spirit": {
+            "relative": "子孙",
+            "najia": "丙申",
+            "element": "金"
+          }
+        },
+        {
+          "position": 4,
+          "value": 6,
+          "yin_yang": "yin",
+          "changing": true,
+          "changing_label": "老阴",
+          "najia": "辛未",
+          "heavenly_stem": "辛",
+          "earthly_branch": "未",
+          "element": "土",
+          "relative": "兄弟",
+          "spirit": "螣蛇",
+          "shi_ying": "世",
+          "hidden_spirit": null
+        },
+        {
+          "position": 5,
+          "value": 7,
+          "yin_yang": "yang",
+          "changing": false,
+          "changing_label": null,
+          "najia": "辛巳",
+          "heavenly_stem": "辛",
+          "earthly_branch": "巳",
+          "element": "火",
+          "relative": "父母",
+          "spirit": "白虎",
+          "shi_ying": null,
+          "hidden_spirit": {
+            "relative": "妻财",
+            "najia": "丙子",
+            "element": "水"
+          }
+        },
+        {
+          "position": 6,
+          "value": 9,
+          "yin_yang": "yang",
+          "changing": true,
+          "changing_label": "老阳",
+          "najia": "辛卯",
+          "heavenly_stem": "辛",
+          "earthly_branch": "卯",
+          "element": "木",
+          "relative": "官鬼",
+          "spirit": "玄武",
+          "shi_ying": null,
+          "hidden_spirit": null
+        }
+      ]
+    },
+    "changed": {
+      "bits": "110110",
+      "name": "兑为泽",
+      "upper_trigram": "兑",
+      "lower_trigram": "兑",
+      "lines": [
+        {
+          "position": 1,
+          "value": 7,
+          "yin_yang": "yang",
+          "changing": false,
+          "changing_label": null,
+          "najia": "丁巳",
+          "heavenly_stem": "丁",
+          "earthly_branch": "巳",
+          "element": "火",
+          "relative": "父母",
+          "spirit": "青龙",
+          "shi_ying": null,
+          "hidden_spirit": null
+        },
+        {
+          "position": 2,
+          "value": 7,
+          "yin_yang": "yang",
+          "changing": false,
+          "changing_label": null,
+          "najia": "丁卯",
+          "heavenly_stem": "丁",
+          "earthly_branch": "卯",
+          "element": "木",
+          "relative": "官鬼",
+          "spirit": "朱雀",
+          "shi_ying": null,
+          "hidden_spirit": null
+        },
+        {
+          "position": 3,
+          "value": 8,
+          "yin_yang": "yin",
+          "changing": false,
+          "changing_label": null,
+          "najia": "丁丑",
+          "heavenly_stem": "丁",
+          "earthly_branch": "丑",
+          "element": "土",
+          "relative": "兄弟",
+          "spirit": "勾陈",
+          "shi_ying": "应",
+          "hidden_spirit": null
+        },
+        {
+          "position": 4,
+          "value": 7,
+          "yin_yang": "yang",
+          "changing": false,
+          "changing_label": null,
+          "najia": "丁亥",
+          "heavenly_stem": "丁",
+          "earthly_branch": "亥",
+          "element": "水",
+          "relative": "妻财",
+          "spirit": "螣蛇",
+          "shi_ying": null,
+          "hidden_spirit": null
+        },
+        {
+          "position": 5,
+          "value": 7,
+          "yin_yang": "yang",
+          "changing": false,
+          "changing_label": null,
+          "najia": "丁酉",
+          "heavenly_stem": "丁",
+          "earthly_branch": "酉",
+          "element": "金",
+          "relative": "子孙",
+          "spirit": "白虎",
+          "shi_ying": null,
+          "hidden_spirit": null
+        },
+        {
+          "position": 6,
+          "value": 8,
+          "yin_yang": "yin",
+          "changing": false,
+          "changing_label": null,
+          "najia": "丁未",
+          "heavenly_stem": "丁",
+          "earthly_branch": "未",
+          "element": "土",
+          "relative": "兄弟",
+          "spirit": "玄武",
+          "shi_ying": "世",
+          "hidden_spirit": null
+        }
+      ]
+    },
+    "lines": [
+      {
+        "position": 1,
+        "value": 7,
+        "yin_yang": "yang",
+        "changing": false,
+        "changing_label": null,
+        "najia": "丁巳",
+        "heavenly_stem": "丁",
+        "earthly_branch": "巳",
+        "element": "火",
+        "relative": "父母",
+        "spirit": "青龙",
+        "shi_ying": "应",
+        "hidden_spirit": null
+      },
+      {
+        "position": 2,
+        "value": 7,
+        "yin_yang": "yang",
+        "changing": false,
+        "changing_label": null,
+        "najia": "丁卯",
+        "heavenly_stem": "丁",
+        "earthly_branch": "卯",
+        "element": "木",
+        "relative": "官鬼",
+        "spirit": "朱雀",
+        "shi_ying": null,
+        "hidden_spirit": null
+      },
+      {
+        "position": 3,
+        "value": 8,
+        "yin_yang": "yin",
+        "changing": false,
+        "changing_label": null,
+        "najia": "丁丑",
+        "heavenly_stem": "丁",
+        "earthly_branch": "丑",
+        "element": "土",
+        "relative": "兄弟",
+        "spirit": "勾陈",
+        "shi_ying": null,
+        "hidden_spirit": {
+          "relative": "子孙",
+          "najia": "丙申",
+          "element": "金"
+        }
+      },
+      {
+        "position": 4,
+        "value": 6,
+        "yin_yang": "yin",
+        "changing": true,
+        "changing_label": "老阴",
+        "najia": "辛未",
+        "heavenly_stem": "辛",
+        "earthly_branch": "未",
+        "element": "土",
+        "relative": "兄弟",
+        "spirit": "螣蛇",
+        "shi_ying": "世",
+        "hidden_spirit": null
+      },
+      {
+        "position": 5,
+        "value": 7,
+        "yin_yang": "yang",
+        "changing": false,
+        "changing_label": null,
+        "najia": "辛巳",
+        "heavenly_stem": "辛",
+        "earthly_branch": "巳",
+        "element": "火",
+        "relative": "父母",
+        "spirit": "白虎",
+        "shi_ying": null,
+        "hidden_spirit": {
+          "relative": "妻财",
+          "najia": "丙子",
+          "element": "水"
+        }
+      },
+      {
+        "position": 6,
+        "value": 9,
+        "yin_yang": "yang",
+        "changing": true,
+        "changing_label": "老阳",
+        "najia": "辛卯",
+        "heavenly_stem": "辛",
+        "earthly_branch": "卯",
+        "element": "木",
+        "relative": "官鬼",
+        "spirit": "玄武",
+        "shi_ying": null,
+        "hidden_spirit": null
+      }
+    ],
+    "moving_lines": [
+      4,
+      6
+    ],
+    "engine": {
+      "name": "liuyao-chart",
+      "version": "0.1.0",
+      "calendar": "lunar-python",
+      "reference": "yaomancy/liuyao-engine@0.1.0"
+    },
+    "warnings": []
+  },
+  "text": "日期:\n公历[2026年11月27日  10时20分 星期五]\n农历[二〇二六年十月十九]\n四柱:\n年柱[丙午年]\t月柱[亥月]\t日柱[乙巳日]\t时柱[巳时]\t旬空[寅卯]\n　　 　　　　 风泽中孚(艮,游魂) 　  　 　 兑为泽(兑)\n六神 伏神　　 本卦　　　　　　  　  　 　 变卦\n玄武           官鬼卯木   ---  〇     兄弟未土   - -  世\n白虎 妻财子水  父母巳火   ---         子孙酉金   ---\n腾蛇           兄弟未土   - -  ×  世  妻财亥水   ---\n勾陈 子孙申金  兄弟丑土   - -         兄弟丑土   - -  应\n朱雀           官鬼卯木   ---         官鬼卯木   ---\n青龙           父母巳火   ---     应  父母巳火   ---",
+  "source": "liuyao-chart 0.1.0（Apache-2.0，规则改编自 yaomancy/liuyao-engine）"
+}

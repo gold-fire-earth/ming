@@ -14,12 +14,13 @@ const view = document.getElementById('view');
 const tabs = document.getElementById('tabs');
 const formError = document.getElementById('form-error');
 
-const state = { data: null, active: null, presetId: null };
+const state = { data: null, active: null, presetId: null, llm: null, interpretation: null };
 
 const ART_ORDER = [
   ['bazi', '八字'],
   ['ziwei', '紫微'],
   ['qimen', '奇门'],
+  ['liuyao', '六爻'],
   ['tarot', '塔罗'],
   ['feixing', '飞星'],
   ['yinyuan', '姻缘']
@@ -109,9 +110,10 @@ async function checkHealth() {
   try {
     const response = await fetch('/api/health');
     const body = await response.json();
+    state.llm = body.llm || { configured: false };
     if (!response.ok || !body.ready) throw new Error('bad');
     health.classList.add('ok');
-    text.textContent = '引擎就绪';
+    text.textContent = state.llm.configured ? '引擎就绪 · 可生成解读' : '引擎就绪';
   } catch (err) {
     health.classList.add('bad');
     text.textContent = '后端未连接';
@@ -306,6 +308,7 @@ function renderResults(data) {
   });
 
   state.active = initialKey;
+  state.interpretation = null;
   renderView(initialKey, failures);
 
   const panel = document.getElementById('result-panel');
@@ -337,21 +340,7 @@ function renderView(key, failures) {
     view.appendChild(note);
   }
   if (key === 'prompt') {
-    const prompt = state.data.prompt || '';
-    const toolbar = div('prompt-toolbar');
-    const copyButton = el('button', 'ghost', '复制提示词');
-    copyButton.type = 'button';
-    copyButton.addEventListener('click', function () { copyText(prompt, copyButton); });
-    const downloadButton = el('button', 'ghost', '下载 .md');
-    downloadButton.type = 'button';
-    downloadButton.addEventListener('click', function () {
-      downloadText(prompt, (state.data.case.id || 'ming-case') + '-prompt.md');
-    });
-    toolbar.appendChild(copyButton);
-    toolbar.appendChild(downloadButton);
-    toolbar.appendChild(el('span', 'subtle', '把这段交给任意 LLM；它只读盘面，不重新排盘。'));
-    view.appendChild(toolbar);
-    view.appendChild(el('pre', 'report-pre prompt-pre', prompt));
+    renderPromptTab();
     return;
   }
   if (key === 'report') {
@@ -381,6 +370,7 @@ function renderView(key, failures) {
     bazi: renderBazi,
     ziwei: renderZiwei,
     qimen: renderQimen,
+    liuyao: renderLiuyao,
     tarot: renderTarot,
     feixing: renderFeixing,
     yinyuan: renderYinyuan
@@ -674,6 +664,81 @@ function renderQimen(d) {
   if (d.warnings && d.warnings.length) {
     root.appendChild(div('subtle', '脚本警告：' + d.warnings.join('；')));
   }
+  view.appendChild(root);
+}
+
+/* ------------------------------------------------------------------ */
+/* 六爻                                                                */
+/* ------------------------------------------------------------------ */
+
+function liuyaoLineLabel(line) {
+  const names = ['初', '二', '三', '四', '五', '上'];
+  const position = Number(line.position);
+  const number = line.yin_yang === 'yang' ? '九' : '六';
+  if (position === 1) return '初' + number;
+  if (position === 6) return '上' + number;
+  return number + names[position - 1];
+}
+
+function renderLiuyao(d) {
+  const chart = d.chart || {};
+  const primary = chart.primary || {};
+  const changed = chart.changed || {};
+  const palace = chart.palace || {};
+  const four = chart.four_pillars || {};
+  const root = div('');
+
+  const info = div('tag-row');
+  const items = [
+    ['本卦', primary.name || '—'],
+    ['变卦', changed.name || '无'],
+    ['宫', (palace.gua || '—') + '宫 · ' + (palace.type || '—')],
+    ['动爻', (chart.moving_lines || []).join('、') || '无'],
+    ['旬空', (chart.xunkong || []).join('、') || '无']
+  ];
+  items.forEach(function (pair) {
+    const tag = div('tag');
+    tag.innerHTML = '<b>' + esc(pair[0]) + '</b><span>' + esc(pair[1]) + '</span>';
+    info.appendChild(tag);
+  });
+  root.appendChild(info);
+
+  root.appendChild(sectionTitle('六爻盘'));
+  const changedByPosition = {};
+  (changed.lines || []).forEach(function (line) { changedByPosition[line.position] = line; });
+  const rows = [];
+  (chart.lines || []).slice().sort(function (a, b) { return b.position - a.position; }).forEach(function (line) {
+    const changedLine = changedByPosition[line.position] || {};
+    let symbol = line.yin_yang === 'yang' ? '▬▬▬' : '▬ ▬';
+    if (line.changing) symbol += line.changing_label === '老阳' ? ' ○' : ' ×';
+    const changedText = line.changing && changedLine.najia
+      ? changedLine.najia + ' ' + changedLine.relative : '';
+    rows.push([
+      liuyaoLineLabel(line),
+      line.spirit,
+      line.relative,
+      line.najia,
+      symbol,
+      line.shi_ying || '',
+      changedText
+    ]);
+  });
+  root.appendChild(div('', dataTable(['爻位', '六神', '六亲', '纳甲', '本卦', '世应', '变卦'], rows)));
+  root.appendChild(div('subtle', '四柱：' + (four.year || '') + ' ' + (four.month || '') + ' ' + (four.day || '') + ' ' + (four.hour || '') +
+    ' · 月建 ' + (chart.month_branch || '—') + ' · seed ' + esc(d.seed)));
+
+  if (d.text) {
+    const details = document.createElement('details');
+    details.className = 'fold';
+    const summary = document.createElement('summary');
+    summary.textContent = '装卦原文';
+    const pre = el('pre', 'report-pre', d.text);
+    details.appendChild(summary);
+    details.appendChild(pre);
+    root.appendChild(details);
+  }
+
+  root.appendChild(div('subtle', '六爻脚本只装卦，不代取用神；用神与吉凶需按所问之事另取。来源：' + (d.source || '')));
   view.appendChild(root);
 }
 
@@ -998,6 +1063,109 @@ function renderMarkdown(markdown) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 解读 tab：默认收起提示词，可调用已配置的 LLM                          */
+/* ------------------------------------------------------------------ */
+
+function paintInterpretation(box) {
+  box.innerHTML = '';
+  if (!state.interpretation) {
+    box.appendChild(div('subtle', state.llm && state.llm.configured
+      ? '点「生成解读」，由已配置的模型基于这份盘面写；结果只作参考。'
+      : '还没有解读。展开下方提示词，可复制给任意 LLM。'));
+    return;
+  }
+  const head = div('prompt-result-head');
+  const model = state.interpretation.model || state.interpretation.provider || 'LLM';
+  head.appendChild(el('span', 'subtle', '生成自 ' + model));
+  const copy = el('button', 'ghost', '复制解读');
+  copy.type = 'button';
+  copy.addEventListener('click', function () {
+    copyText(state.interpretation.text || '', copy);
+  });
+  head.appendChild(copy);
+  box.appendChild(head);
+  const article = div('md');
+  article.innerHTML = renderMarkdown(state.interpretation.text || '');
+  box.appendChild(article);
+}
+
+async function generateInterpretation(prompt, button, box) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = '生成中…';
+  box.innerHTML = '';
+  const loading = div('loading');
+  loading.innerHTML = '<span class="loading-bar"></span>正在生成解读…';
+  box.appendChild(loading);
+  try {
+    const response = await fetch('/api/interpret', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: prompt })
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail || ('HTTP ' + response.status));
+    state.interpretation = body;
+    paintInterpretation(box);
+  } catch (err) {
+    box.innerHTML = '';
+    box.appendChild(el('p', 'prompt-error', err.message || '生成失败'));
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+
+function renderPromptTab() {
+  const prompt = state.data.prompt || '';
+  const root = div('');
+  const toolbar = div('prompt-toolbar');
+  const canGenerate = state.llm && state.llm.configured;
+  const box = div('prompt-result');
+
+  if (canGenerate) {
+    const generateButton = el('button', 'ghost generate-btn', '生成解读');
+    generateButton.type = 'button';
+    generateButton.addEventListener('click', function () {
+      generateInterpretation(prompt, generateButton, box);
+    });
+    toolbar.appendChild(generateButton);
+  }
+
+  const copyButton = el('button', 'ghost', '复制提示词');
+  copyButton.type = 'button';
+  copyButton.addEventListener('click', function () { copyText(prompt, copyButton); });
+  toolbar.appendChild(copyButton);
+
+  const downloadButton = el('button', 'ghost', '下载 .md');
+  downloadButton.type = 'button';
+  downloadButton.addEventListener('click', function () {
+    downloadText(prompt, (state.data.case.id || 'ming-case') + '-prompt.md');
+  });
+  toolbar.appendChild(downloadButton);
+
+  if (canGenerate) {
+    toolbar.appendChild(el('span', 'subtle', '已连接 ' + (state.llm.model || state.llm.provider) + '；生成结果只读盘面。'));
+  } else {
+    toolbar.appendChild(el('span', 'subtle', '未配置 LLM：展开提示词，复制给任意模型。'));
+  }
+
+  root.appendChild(toolbar);
+  root.appendChild(box);
+  paintInterpretation(box);
+
+  const details = document.createElement('details');
+  details.className = 'fold prompt-details';
+  const summary = document.createElement('summary');
+  summary.textContent = '查看提示词（' + prompt.length + ' 字）';
+  details.appendChild(summary);
+  details.appendChild(el('pre', 'report-pre prompt-pre', prompt));
+  root.appendChild(details);
+
+  view.appendChild(root);
+}
+
+/* ------------------------------------------------------------------ */
 /* 示例数据                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -1022,7 +1190,7 @@ async function loadDemo(thenRun, caseId) {
     field('partner_date').value = '';
     field('partner_time').value = '';
 
-    const engines = ['bazi', 'ziwei', 'qimen', 'tarot'];
+    const engines = ['bazi', 'ziwei', 'qimen', 'liuyao', 'tarot'];
     if (demo.house) {
       field('facing').value = demo.house.facing;
       field('move_in_year').value = demo.house.move_in_year;

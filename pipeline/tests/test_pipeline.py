@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
-from pipeline.engines import run_bazi, run_tarot, run_yinyuan, tarot_seed, tarot_time_factor  # noqa: E402
+from pipeline.engines import run_bazi, run_liuyao, run_tarot, run_yinyuan, tarot_seed, tarot_time_factor  # noqa: E402
 from pipeline.prompt import build_prompt  # noqa: E402
 from pipeline.report import render_report  # noqa: E402
 from pipeline.run_case import CaseError, load_case, validate_case  # noqa: E402
@@ -57,6 +57,25 @@ class TestEngines(unittest.TestCase):
     def test_time_factor_from_asked_at(self):
         case = load_case(DEMO)
         self.assertEqual(tarot_time_factor(case), "morning")
+
+
+class TestLiuyao(unittest.TestCase):
+    def test_cast_is_reproducible(self):
+        case = load_case(DEMO)
+        _, first = run_liuyao(case)
+        _, second = run_liuyao(case)
+        self.assertEqual(first["lines"], second["lines"])
+        self.assertEqual(first["chart"]["primary"]["name"], second["chart"]["primary"]["name"])
+        self.assertEqual(len(first["lines"]), 6)
+        self.assertIn(first["chart"]["primary"]["name"], first["text"])
+
+    def test_manual_lines_are_used(self):
+        case = load_case(DEMO)
+        case["liuyao"] = {"lines": [7, 8, 9, 7, 6, 8]}
+        _, data = run_liuyao(case)
+        self.assertEqual(data["lines"], [7, 8, 9, 7, 6, 8])
+        self.assertEqual(data["method"], "手动爻值")
+        self.assertEqual(data["chart"]["primary"]["name"], "雷火丰")
 
 
 class TestYinyuan(unittest.TestCase):
@@ -118,16 +137,18 @@ class TestReport(unittest.TestCase):
         case = load_case(DEMO)
         _, bazi = run_bazi(case)
         _, tarot = run_tarot(case)
+        _, liuyao = run_liuyao(case)
         results = {
             "bazi": {"ok": True, "duration_ms": 1, "data": bazi},
             "tarot": {"ok": True, "duration_ms": 1, "data": tarot},
+            "liuyao": {"ok": True, "duration_ms": 1, "data": liuyao},
             "qimen": {"ok": False, "skipped": True, "error": "test"},
             "ziwei": {"ok": False, "skipped": True, "error": "test"},
             "bazi_classic": {"ok": False, "skipped": True, "error": "test"},
             "feixing": {"ok": False, "skipped": True, "error": "test"},
         }
         report = render_report(case, results, interpretation="测试解读。")
-        for heading in ("## 二、八字", "## 三、紫微斗数", "## 四、奇门遁甲", "## 五、塔罗", "## 八、综合解读"):
+        for heading in ("## 二、八字", "## 三、紫微斗数", "## 四、奇门遁甲", "## 五、六爻（纳甲）", "## 六、塔罗", "## 九、综合解读"):
             self.assertIn(heading, report)
         self.assertIn("测试解读。", report)
         self.assertIn("不构成医疗、法律、财务", report)

@@ -13,8 +13,11 @@
 | 02 | bazi-skill/ | jinchenma94/bazi-skill | 4279 | pai_pan.py（**零依赖**） | 无（python3 即可） | ✅ 四柱/大运/流年正常，11 个单测全过 |
 | 03 | yinyuan-skills/ | Ming-H/yinyuan-skills | 654 | ❌ **无脚本** | — | ⚠️ 纯 prompt：5 个 references（1732 行） |
 | 04 | Master-skill/ | xr843/Master-skill | 603 | Python 工具链（4 万行 Py）+ MCP | requests 等，引文核验需 FOJIN_URL | ✅ node bin/cli.mjs list → 23 个 skill（16 祖师） |
-| 05 | fengshui.skill/ | voidforall/fengshui.skill | 620 | lib/kanyu（1.18 万行 Py）+ 3 个子 skill | requests / pypinyin / pyyaml | ⚠️ pytest **172 passed / 3 failed**（城市地图几何要 shapely） |
-| 06 | tarot-skill/ | daman-ovo-0404/tarot-skill | 492 | draw.py（109 行，**可复现抽牌**） | 无 | ✅ 1 个测试通过；⚠️ references 仅 1.9 KB |
+| 05 | fengshui.skill/ | voidforall/fengshui.skill | 620 | lib/kanyu（1.18 万行 Py）+ 3 个子 skill | requests / pypinyin / pyyaml | ✅ 补 shapely 后 **188 passed + 32 subtests** |
+| 06 | tarot-skill/ | daman-ovo-0404/tarot-skill | 492 | draw.py（91 行，**可复现抽牌**） | 无 | ✅ 1 个测试通过；⚠️ references 仅 1.9 KB |
+| 07 | pipeline/liuyao.py | PyPI **liuyao-chart 0.1.0**（Apache-2.0） | — | 纳甲六爻：本卦/变卦/六亲/六神/世应/动爻 | liuyao-chart | ✅ 种子可复现；15 个 pipeline 用例 |
+
+> 07 不在原来的六个仓库里：六爻是本地补的引擎，规则来自 PyPI 包 liuyao-chart，pipeline/liuyao.py 只做种子起卦与结果归一。
 
 ## 二、本机怎么跑
 
@@ -78,7 +81,7 @@ ming/
 ├── app/                 # 可视化界面：FastAPI + 静态前端
 ├── deploy/              # systemd / Caddy / nginx / bootstrap
 ├── docs/                # 部署交接文档 + 界面截图
-├── requirements.txt     # 运行时依赖（5 个包）
+├── requirements.txt     # 运行时依赖（6 个包，含 liuyao-chart）
 ├── requirements-dev.txt # 开发 / 上游测试依赖
 └── <六个仓库>/           # 平铺，不改上游结构（仅改过 tarot 的路径引用）
 ```
@@ -94,30 +97,46 @@ ming/
 - `pipeline/yinyuan.py`：姻缘只做可确定性的生肖层——直接解析 `yinyuan-skills/references/zodiac-compatibility.md` 的 12×12 速查表，并摘录原文配对解读；不重写规则。
 - `pipeline/prompt.py`：把盘面压成只含事实的 JSON，套上边界与输出结构，生成可粘贴给任意 LLM 的解读提示词；不预置吉凶结论。
 - `pipeline/run_case.py`：案例闭环入口；`interpretation.md` 存在时自动拼进「综合解读」，每个引擎的原始输出单独落盘。
-- `pipeline/tests/`：案例校验、四柱交叉校验、抽牌可复现、生肖矩阵、提示词边界、报告结构，13 个用例。
-- `app/tests/`：健康检查、demo 路径、路径穿越防护、起盘字段、日期/问题校验、时区归一，8 个用例。
+- `pipeline/tests/`：案例校验、四柱交叉校验、六爻可复现、抽牌可复现、生肖矩阵、提示词边界、报告结构，15 个用例。
+- `app/tests/`：健康检查、demo 路径、路径穿越、起盘字段、校验、时区、LLM 适配（HTTP/CLI mock），18 个用例。
 
-现有案例：`demo-001`（五术，含完整解读）、`demo-002`（六术全开：加虚构对象与住宅，生肖三合 + 双星到向）。
+现有案例：`demo-001`（八字/紫微/奇门/六爻/塔罗）、`demo-002`（七术全开：再加虚构对象与住宅，生肖三合 + 双星到向）、`me-001`（本人正式案例：八字 + 紫微 + 六爻）。
 
 口径优先级：脚本输出 > 模型解读。报告里每一节都能追到 `outputs/*.json`。
 
 ### 可视化界面（WIP）
 
-`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、塔罗、飞星与姻缘；报告 tab 用安全 Markdown 渲染（先转义再拼结构）；「解读」tab 可复制/下载解读提示词；支持深浅色（跟随系统，`?theme=dark` 可强制）、报告复制、案例 JSON 下载；390px 移动端用 CDP 实测 `scrollWidth=390`，无横向溢出。在线 LLM 调用留给后续。
+`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、六爻、塔罗、飞星与姻缘；报告 tab 用安全 Markdown 渲染（先转义再拼结构）；「解读」tab 默认收起长提示词，可复制/下载，也可调用已配置的 LLM 生成解读；支持深浅色（跟随系统，`?theme=dark` 可强制）、报告复制、案例 JSON 下载；390px 移动端用 CDP 实测 `scrollWidth=390`，无横向溢出。
 
 ```bash
 ./.venv/bin/python -m uvicorn app.main:app --port 8765
 # 打开 http://127.0.0.1:8765
-# 演示：/?demo=1（五术）  /?demo=2（六术，含姻缘与飞星）
-# 深链：&tab=yinyuan / &tab=feixing / &tab=prompt / &tab=report
+# 演示：/?demo=1（八字/紫微/奇门/六爻/塔罗）  /?demo=2（再加飞星与姻缘）
+# 深链：&tab=liuyao / &tab=yinyuan / &tab=feixing / &tab=prompt / &tab=report
 ```
+
+### 解读 LLM（可选）
+
+不配置时「解读」tab 只给提示词（默认收起）；配置后多一个「生成解读」。两种后端：
+
+    # A. OpenAI 兼容 HTTP（DeepSeek 等）
+    MING_LLM_PROVIDER=http
+    MING_LLM_BASE_URL=https://api.deepseek.com
+    MING_LLM_API_KEY=sk-...
+    MING_LLM_MODEL=deepseek-chat
+
+    # B. 本地 CLI：提示词从 stdin 进，stdout 出（opencode / dsh 的包装脚本）
+    MING_LLM_PROVIDER=command
+    MING_LLM_COMMAND=/opt/ming/deploy/opencode-llm.sh
+
+Key 只放服务端环境变量，不要进前端。详细部署见 [docs/deploy.md](docs/deploy.md) 第 7 节。
 
 ## 七、部署（交给云服务器 agent）
 
 上线交接看 [docs/deploy.md](docs/deploy.md)，里面有 rsync 上传、systemd、Caddy/Nginx、验收清单、回滚与安全建议。
 
-- 运行时依赖只有 [requirements.txt](requirements.txt) 的 5 个包；开发测试用 [requirements-dev.txt](requirements-dev.txt)。
-- 交付物：[deploy/ming.service](deploy/ming.service)、[deploy/Caddyfile](deploy/Caddyfile)、[deploy/nginx.conf](deploy/nginx.conf)、[deploy/bootstrap.sh](deploy/bootstrap.sh)。
+- 运行时依赖只有 [requirements.txt](requirements.txt) 的 6 个包；开发测试用 [requirements-dev.txt](requirements-dev.txt)。
+- 交付物：[deploy/ming.service](deploy/ming.service)、[deploy/Caddyfile](deploy/Caddyfile)、[deploy/nginx.conf](deploy/nginx.conf)、[deploy/bootstrap.sh](deploy/bootstrap.sh)、[deploy/env.example](deploy/env.example)、[deploy/opencode-llm.sh](deploy/opencode-llm.sh)。
 - 生产只监听 `127.0.0.1:8765`，由 Caddy/Nginx 终止 TLS；不要直接暴露 8765。
 - 部署后跑 `bash deploy/smoke.sh`；CI 配置在 `.github/workflows/tests.yml`（pipeline + app + 前端语法）。
 

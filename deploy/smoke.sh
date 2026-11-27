@@ -14,10 +14,10 @@ curl -fsS "$BASE/api/demo?case=demo-002" | grep -q '"id":"demo-002"'
 echo "→ home page"
 curl -fsS "$BASE/" | grep -q 'ming'
 
-echo "→ run bazi + tarot"
+echo "→ run bazi + liuyao + tarot"
 curl -fsS -X POST "$BASE/api/run" \
   -H 'Content-Type: application/json' \
-  -d '{"subject":{"gender":"男","birth":{"date":"2000-02-10","time":"08:30","place":"湖北"}},"question":{"text":"smoke","type":"综合","asked_at":"2026-11-27T10:20"},"engines":["bazi","tarot"]}' \
-  | grep -q '"prompt"'
+  -d '{"subject":{"gender":"男","birth":{"date":"2000-02-10","time":"08:30","place":"湖北"}},"question":{"text":"smoke","type":"综合","asked_at":"2026-11-27T10:20"},"engines":["bazi","liuyao","tarot"]}' \
+  | grep -q '"liuyao"'
 
 echo "smoke ok: $BASE"

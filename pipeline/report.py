@@ -299,6 +299,69 @@ def render_tarot(d: dict[str, Any]) -> str:
 FEIXING_ORDER = ["巽", "离", "坤", "震", "中", "兑", "艮", "坎", "乾"]
 
 
+_LINE_POS = ["初", "二", "三", "四", "五", "上"]
+
+
+def _line_label(line: dict[str, Any]) -> str:
+    position = int(line.get("position") or 0)
+    number = "九" if line.get("yin_yang") == "yang" else "六"
+    if position == 1:
+        return "初" + number
+    if position == 6:
+        return "上" + number
+    return number + _LINE_POS[position - 1]
+
+
+def render_liuyao(d: dict[str, Any]) -> str:
+    chart = d.get("chart") or {}
+    primary = chart.get("primary") or {}
+    changed = chart.get("changed") or {}
+    palace = chart.get("palace") or {}
+    four = chart.get("four_pillars") or {}
+    changed_lines = {
+        line.get("position"): line for line in (changed.get("lines") or [])
+    }
+    rows = []
+    for line in sorted(chart.get("lines") or [], key=lambda item: -int(item.get("position") or 0)):
+        position = line.get("position")
+        symbol = "▬▬▬" if line.get("yin_yang") == "yang" else "▬ ▬"
+        if line.get("changing"):
+            symbol += " " + ("○" if line.get("changing_label") == "老阳" else "×")
+        changed_line = changed_lines.get(position) or {}
+        changed_text = ""
+        if line.get("changing") and changed_line:
+            changed_text = f'{_v(changed_line.get("najia"))} {_v(changed_line.get("relative"))}'
+        rows.append([
+            _line_label(line),
+            line.get("spirit"),
+            line.get("relative"),
+            line.get("najia"),
+            symbol,
+            line.get("shi_ying") or "",
+            changed_text,
+        ])
+    parts = [
+        f'起卦：{_v(d.get("method"))} · seed {_v(d.get("seed"))} · {_v(d.get("cast_at"))}',
+        "",
+        f'本卦 **{_v(primary.get("name"))}**（{_v(palace.get("gua"))}宫 · {_v(palace.get("type"))}）'
+        + (f' → 变卦 **{_v(changed.get("name"))}**' if changed.get("name") else ""),
+        "",
+        _section_kv([
+            ("四柱", f'年 {_v(four.get("year"))} · 月 {_v(four.get("month"))} · 日 {_v(four.get("day"))} · 时 {_v(four.get("hour"))}'),
+            ("月建 / 旬空", f'{_v(chart.get("month_branch"))} / {_v(chart.get("xunkong"))}'),
+            ("动爻", chart.get("moving_lines")),
+            ("世 / 应", f'{_v(palace.get("shi_position"))} / {_v(palace.get("ying_position"))}'),
+        ]),
+        "",
+        table(["爻位", "六神", "六亲", "纳甲", "本卦", "世应", "变卦"], rows),
+        "",
+        f'来源：{_v(d.get("source"))}。六爻脚本只装卦，不代取用神；用神与吉凶需按所问之事另取。',
+    ]
+    if chart.get("warnings"):
+        parts += ["", "**脚本警告**：" + "；".join(chart["warnings"])]
+    return "\n".join(parts)
+
+
 def render_feixing(d: dict[str, Any]) -> str:
     chart = d.get("chart") or {}
     parts = [
@@ -405,18 +468,22 @@ def render_report(
     qimen = _engine(results, "qimen")
     lines.append(render_qimen(qimen) if qimen else f'> 未运行或失败：{_v(_engine_error(results, "qimen"))}')
 
-    lines += ["", "## 五、塔罗", ""]
+    lines += ["", "## 五、六爻（纳甲）", ""]
+    liuyao = _engine(results, "liuyao")
+    lines.append(render_liuyao(liuyao) if liuyao else f'> 未运行或失败：{_v(_engine_error(results, "liuyao"))}')
+
+    lines += ["", "## 六、塔罗", ""]
     tarot = _engine(results, "tarot")
     lines.append(render_tarot(tarot) if tarot else f'> 未运行或失败：{_v(_engine_error(results, "tarot"))}')
 
-    lines += ["", "## 六、玄空飞星（住宅）", ""]
+    lines += ["", "## 七、玄空飞星（住宅）", ""]
     if case.get("house"):
         feixing = _engine(results, "feixing")
         lines.append(render_feixing(feixing) if feixing else f'> 未运行或失败：{_v(_engine_error(results, "feixing"))}')
     else:
         lines.append("本案例未提供住宅朝向与入住年份，跳过飞星。")
 
-    lines += ["", "## 七、姻缘（生肖层）", ""]
+    lines += ["", "## 八、姻缘（生肖层）", ""]
     yinyuan = _engine(results, "yinyuan")
     if yinyuan:
         lines.append(render_yinyuan(yinyuan))
@@ -425,7 +492,7 @@ def render_report(
     else:
         lines.append("未提供对象数据，跳过姻缘。")
 
-    lines += ["", "## 八、综合解读", ""]
+    lines += ["", "## 九、综合解读", ""]
     if interpretation:
         lines.append(interpretation.strip())
     else:
@@ -434,7 +501,7 @@ def render_report(
             "或在案例目录放 interpretation.md 后重跑。"
         )
 
-    lines += ["", "## 九、附录", ""]
+    lines += ["", "## 十、附录", ""]
     classic = _engine(results, "bazi_classic")
     if classic:
         lines += ["**bazi-skill 零依赖交叉校验（原始 Markdown）**", ""]

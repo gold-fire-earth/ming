@@ -1,17 +1,18 @@
 你是一位严谨的传统术数解读助手。用户给你一份由本地脚本排出的盘面 JSON，请只基于这份 JSON 做解读。
 
 硬性规则：
-1. 不要重新排盘，不要改四柱、星曜、九宫、牌面或生肖。盘面以 JSON 为准。
+1. 不要重新排盘，不要改四柱、星曜、九宫、六爻卦象、牌面或生肖。盘面以 JSON 为准。
 2. 不要发明规则。各体系的 ruleset 字段是脚本口径；引用时保留原文，不要换成别的流派。
 3. 某体系缺失（skipped 或没有数据）就不要补算，直接说"本次未提供"。
 4. 姻缘只有生肖层时，不得声称做了八字合婚或紫微夫妻宫合盘。
 5. 不恐吓、不宿命、不说"一定""注定""必然"。用"倾向""更容易""可以留意"。
-6. 健康、法律、财务、求职一律标注"非专业建议"。
-7. 出生时间不确定（真太阳时、早晚子时、闰月）时，先声明结论可能无效。
+6. 六爻按纳甲、六亲、六神、世应、动爻与变爻解读；用神要按所问之事取，脚本不代取；不要编造卦辞或爻辞原文。
+7. 健康、法律、财务、求职一律标注"非专业建议"。
+8. 出生时间不确定（真太阳时、早晚子时、闰月）时，先声明结论可能无效。
 
 输出要求：
 - 中文 Markdown，1200-2000 字。
-- 按体系分节：八字、紫微、奇门、塔罗、飞星、姻缘；只写有数据的体系。
+- 按体系分节：八字、紫微、奇门、六爻、塔罗、飞星、姻缘；只写有数据的体系。
 - 每节按"盘面事实 -> 倾向 -> 可执行建议"三层写；事实必须能在 JSON 里找到对应字段。
 - 不同体系说法冲突时并列呈现，不要强行统一成一个结论。
 - 最后给 3 条本周可执行的动作，以及一段边界声明。
@@ -1158,6 +1159,246 @@
           "is_major": false
         }
       ]
+    },
+    "liuyao": {
+      "method": "三枚铜钱（种子可复现）",
+      "seed": 462454,
+      "lines": [
+        8,
+        9,
+        7,
+        9,
+        8,
+        7
+      ],
+      "cast_at": "2026-11-27T10:20:00+08:00",
+      "chart": {
+        "four_pillars": {
+          "year": "丙午",
+          "month": "己亥",
+          "day": "乙巳",
+          "hour": "辛巳"
+        },
+        "month_branch": "亥",
+        "day_pillar": "乙巳",
+        "xunkong": [
+          "寅",
+          "卯"
+        ],
+        "palace": {
+          "gua": "离",
+          "element": "火",
+          "type": "二世",
+          "shi_position": 2,
+          "ying_position": 5
+        },
+        "moving_lines": [
+          2,
+          4
+        ],
+        "primary": {
+          "bits": "011101",
+          "name": "火风鼎",
+          "upper_trigram": "离",
+          "lower_trigram": "巽",
+          "lines": [
+            {
+              "position": 1,
+              "value": 8,
+              "yin_yang": "yin",
+              "changing": false,
+              "changing_label": null,
+              "najia": "辛丑",
+              "heavenly_stem": "辛",
+              "earthly_branch": "丑",
+              "element": "土",
+              "relative": "子孙",
+              "spirit": "青龙",
+              "shi_ying": null,
+              "hidden_spirit": {
+                "relative": "父母",
+                "najia": "己卯",
+                "element": "木"
+              }
+            },
+            {
+              "position": 2,
+              "value": 9,
+              "yin_yang": "yang",
+              "changing": true,
+              "changing_label": "老阳",
+              "najia": "辛亥",
+              "heavenly_stem": "辛",
+              "earthly_branch": "亥",
+              "element": "水",
+              "relative": "官鬼",
+              "spirit": "朱雀",
+              "shi_ying": "世",
+              "hidden_spirit": null
+            },
+            {
+              "position": 3,
+              "value": 7,
+              "yin_yang": "yang",
+              "changing": false,
+              "changing_label": null,
+              "najia": "辛酉",
+              "heavenly_stem": "辛",
+              "earthly_branch": "酉",
+              "element": "金",
+              "relative": "妻财",
+              "spirit": "勾陈",
+              "shi_ying": null,
+              "hidden_spirit": null
+            },
+            {
+              "position": 4,
+              "value": 9,
+              "yin_yang": "yang",
+              "changing": true,
+              "changing_label": "老阳",
+              "najia": "己酉",
+              "heavenly_stem": "己",
+              "earthly_branch": "酉",
+              "element": "金",
+              "relative": "妻财",
+              "spirit": "螣蛇",
+              "shi_ying": null,
+              "hidden_spirit": null
+            },
+            {
+              "position": 5,
+              "value": 8,
+              "yin_yang": "yin",
+              "changing": false,
+              "changing_label": null,
+              "najia": "己未",
+              "heavenly_stem": "己",
+              "earthly_branch": "未",
+              "element": "土",
+              "relative": "子孙",
+              "spirit": "白虎",
+              "shi_ying": "应",
+              "hidden_spirit": null
+            },
+            {
+              "position": 6,
+              "value": 7,
+              "yin_yang": "yang",
+              "changing": false,
+              "changing_label": null,
+              "najia": "己巳",
+              "heavenly_stem": "己",
+              "earthly_branch": "巳",
+              "element": "火",
+              "relative": "兄弟",
+              "spirit": "玄武",
+              "shi_ying": null,
+              "hidden_spirit": null
+            }
+          ]
+        },
+        "changed": {
+          "bits": "001001",
+          "name": "艮为山",
+          "upper_trigram": "艮",
+          "lower_trigram": "艮",
+          "lines": [
+            {
+              "position": 1,
+              "value": 8,
+              "yin_yang": "yin",
+              "changing": false,
+              "changing_label": null,
+              "najia": "丙辰",
+              "heavenly_stem": "丙",
+              "earthly_branch": "辰",
+              "element": "土",
+              "relative": "子孙",
+              "spirit": "青龙",
+              "shi_ying": null,
+              "hidden_spirit": null
+            },
+            {
+              "position": 2,
+              "value": 8,
+              "yin_yang": "yin",
+              "changing": false,
+              "changing_label": null,
+              "najia": "丙午",
+              "heavenly_stem": "丙",
+              "earthly_branch": "午",
+              "element": "火",
+              "relative": "兄弟",
+              "spirit": "朱雀",
+              "shi_ying": null,
+              "hidden_spirit": null
+            },
+            {
+              "position": 3,
+              "value": 7,
+              "yin_yang": "yang",
+              "changing": false,
+              "changing_label": null,
+              "najia": "丙申",
+              "heavenly_stem": "丙",
+              "earthly_branch": "申",
+              "element": "金",
+              "relative": "妻财",
+              "spirit": "勾陈",
+              "shi_ying": "应",
+              "hidden_spirit": null
+            },
+            {
+              "position": 4,
+              "value": 8,
+              "yin_yang": "yin",
+              "changing": false,
+              "changing_label": null,
+              "najia": "丙戌",
+              "heavenly_stem": "丙",
+              "earthly_branch": "戌",
+              "element": "土",
+              "relative": "子孙",
+              "spirit": "螣蛇",
+              "shi_ying": null,
+              "hidden_spirit": null
+            },
+            {
+              "position": 5,
+              "value": 8,
+              "yin_yang": "yin",
+              "changing": false,
+              "changing_label": null,
+              "najia": "丙子",
+              "heavenly_stem": "丙",
+              "earthly_branch": "子",
+              "element": "水",
+              "relative": "官鬼",
+              "spirit": "白虎",
+              "shi_ying": null,
+              "hidden_spirit": null
+            },
+            {
+              "position": 6,
+              "value": 7,
+              "yin_yang": "yang",
+              "changing": false,
+              "changing_label": null,
+              "najia": "丙寅",
+              "heavenly_stem": "丙",
+              "earthly_branch": "寅",
+              "element": "木",
+              "relative": "父母",
+              "spirit": "玄武",
+              "shi_ying": "世",
+              "hidden_spirit": null
+            }
+          ]
+        },
+        "warnings": []
+      },
+      "source": "liuyao-chart 0.1.0（Apache-2.0，规则改编自 yaomancy/liuyao-engine）"
     },
     "feixing": {
       "chart": {

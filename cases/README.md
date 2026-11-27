@@ -12,6 +12,7 @@ cases/<id>/
 │   ├── qimen_input.json / qimen.json
 │   ├── ziwei_input.json / ziwei.json
 │   ├── tarot.json
+│   ├── liuyao.json
 │   ├── feixing.json   # 仅提供 house 时
 │   ├── yinyuan.json   # 仅提供 partner 时
 │   └── results.json   # 引擎状态 + 命令 + 耗时
@@ -56,6 +57,7 @@ cases/<id>/
     "city": "上海"
   },
   "tarot": { "spread": "three", "seed": null, "time_factor": null },
+  "liuyao": { "lines": null, "seed": null },
   "house": null
 }
 ```
@@ -63,6 +65,7 @@ cases/<id>/
 - `subject.birth.time` 可省略（只排三柱，紫微会报错）。
 - `subject.birth.longitude` 给出后，八字按真太阳时排时柱；不给则按北京时间。
 - `tarot.seed` / `tarot.time_factor` 留空时由案例 ID + 问题文本派生，保证同一案例每次抽到同一组牌。
+- `liuyao.lines` 可填 6 个 6/7/8/9（初爻到上爻）手动起卦；留空则用 `liuyao.seed`（或案例 ID + 问题派生）模拟三枚铜钱，保证可复现。
 - `house` 形如 `{"facing": 187, "move_in_year": 2018, "annual": 2026}`，提供后才跑玄空飞星。
 - `partner` 形如 `subject`，提供后跑生肖层配对：速查表关系（合/冲/害/刑/破/普）+ 参考文献原文摘录 + 分档提示。生肖按农历年取，不代替八字合婚。
 
@@ -70,5 +73,5 @@ cases/<id>/
 
 | 目录 | 数据来源 | 用途 |
 |---|---|---|
-| `demo-001/` | 从 `.tmp/` 既有样例整理（2000-02-10 08:30 男 湖北，问半导体设备软件） | 五术闭环演示；若为本人数据可直接改名转正 |
-| `demo-002/` | 在 demo-001 上加入虚构对象（1996-08-20 女 上海）与虚构住宅（子山午向 / 2018 入住） | 六术全覆盖：生肖三合 + 双星到向；演示数据，勿当真人结论 |
+| `demo-001/` | 从 `.tmp/` 既有样例整理（2000-02-10 08:30 男 湖北，问半导体设备软件） | 五术闭环演示（八字/紫微/奇门/六爻/塔罗）；若为本人数据可直接改名转正 |
+| `demo-002/` | 在 demo-001 上加入虚构对象（1996-08-20 女 上海）与虚构住宅（子山午向 / 2018 入住） | 七术全覆盖：六爻 + 生肖三合 + 双星到向；演示数据，勿当真人结论 |

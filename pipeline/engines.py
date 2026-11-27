@@ -258,6 +258,13 @@ def run_feixing(case: dict[str, Any]) -> tuple[list[str], Any]:
     return cmd, _run_json(cmd)
 
 
+def run_liuyao(case: dict[str, Any]) -> tuple[list[str], Any]:
+    """六爻：三枚铜钱起卦 + 纳甲排盘，seed 固定可复现。"""
+    from .liuyao import cast_case
+
+    return [], cast_case(case)
+
+
 def run_yinyuan(case: dict[str, Any]) -> tuple[list[str], Any]:
     """姻缘：只跑可确定性的生肖层，具体解读交给 references + 模型。"""
     if not case.get("partner"):
@@ -273,6 +280,7 @@ ENGINE_LABELS = {
     "qimen": "奇门遁甲",
     "ziwei": "紫微斗数",
     "tarot": "塔罗",
+    "liuyao": "六爻（纳甲）",
     "feixing": "玄空飞星",
     "yinyuan": "姻缘（生肖层）",
 }
@@ -290,6 +298,7 @@ def run_engines(
         "qimen": lambda: run_qimen(case, outdir),
         "ziwei": lambda: run_ziwei(case, outdir),
         "tarot": lambda: run_tarot(case),
+        "liuyao": lambda: run_liuyao(case),
         "feixing": lambda: run_feixing(case),
         "yinyuan": lambda: run_yinyuan(case),
     }

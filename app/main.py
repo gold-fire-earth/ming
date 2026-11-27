@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import shutil
 import tempfile
 from datetime import datetime, timezone, timedelta
@@ -20,6 +21,8 @@ from pydantic import BaseModel, Field, field_validator
 from pipeline.engines import run_engines
 from pipeline.prompt import build_prompt
 from pipeline.report import render_report
+
+from .llm import DEFAULT_MODEL, LLMError, generate, load_config
 from pipeline.run_case import CaseError, validate_case
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,8 +33,8 @@ CST = timezone(timedelta(hours=8))
 
 app = FastAPI(
     title="ming · 术数排盘",
-    version="0.1.0",
-    description="六种传统术数的确定性排盘与可视化。排盘由脚本完成，解读由模型负责。",
+    version="0.2.0",
+    description="七种传统术数的确定性排盘与可视化。排盘由脚本完成，解读由模型负责。",
 )
 
 
@@ -101,6 +104,10 @@ class House(BaseModel):
     tigua: bool = False
 
 
+class InterpretRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=200_000)
+
+
 class CasePayload(BaseModel):
     id: str | None = None
     title: str | None = None
@@ -115,7 +122,7 @@ class CasePayload(BaseModel):
     )
 
 
-ALL_ENGINES = ("bazi", "bazi_classic", "qimen", "ziwei", "tarot", "feixing", "yinyuan")
+ALL_ENGINES = ("bazi", "bazi_classic", "qimen", "ziwei", "liuyao", "tarot", "feixing", "yinyuan")
 
 
 def _normalize_asked_at(value: str | None) -> str:
@@ -181,6 +188,7 @@ def health() -> dict[str, Any]:
         name: (ROOT / relative).exists()
         for name, relative in REQUIRED_SCRIPTS.items()
     }
+    checks["liuyao_pkg"] = importlib.util.find_spec("liuyao_chart") is not None
     return {
         "ok": True,
         "ready": all(checks.values()),
@@ -188,6 +196,7 @@ def health() -> dict[str, Any]:
         "app": "ming",
         "version": app.version,
         "engines": list(ALL_ENGINES),
+        "llm": load_config().public(),
         "time": datetime.now(CST).isoformat(timespec="seconds"),
     }
 
@@ -227,6 +236,25 @@ def run_case(payload: CasePayload) -> dict[str, Any]:
         "report": report,
         "prompt": build_prompt(case, results),
         "generated_at": datetime.now(CST).isoformat(timespec="seconds"),
+    }
+
+
+@app.post("/api/interpret")
+def interpret(request: InterpretRequest) -> dict[str, Any]:
+    config = load_config()
+    if not config.configured:
+        raise HTTPException(
+            status_code=503,
+            detail="未配置 LLM。设置 MING_LLM_BASE_URL + MING_LLM_API_KEY，或 MING_LLM_COMMAND 后重启服务。",
+        )
+    try:
+        text = generate(request.prompt, config)
+    except LLMError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {
+        "text": text,
+        "provider": config.provider,
+        "model": config.model or (DEFAULT_MODEL if config.provider == "http" else None),
     }
 
 

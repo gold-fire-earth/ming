@@ -590,3 +590,11 @@ blockquote {
 .prompt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .prompt-pre { max-height: 68vh; }
 .result-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 解读结果与提示词收起 */
+.prompt-result { margin: 10px 0 20px; }
+.prompt-result-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.prompt-error { margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: rgba(173,58,44,0.08); color: var(--accent); font-size: 13px; }
+.generate-btn { border-color: var(--accent); color: var(--accent); }
+.generate-btn:hover { background: rgba(173,58,44,0.08); }
+.prompt-details { margin-top: 24px; }
+.prompt-details summary { letter-spacing: 0.12em; }

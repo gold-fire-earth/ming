@@ -1,7 +1,7 @@
 # 上线交接文档
 
 > 面向接手部署的 agent。目标：在一台干净的 Linux 服务器上把 ming 跑起来，挂到域名下，验收通过。
-> 本文以 Ubuntu 22.04/24.04 + systemd + Caddy 为例；Nginx 方案见第 7 节。
+> 本文以 Ubuntu 22.04/24.04 + systemd + Caddy 为例；Nginx 方案见第 8 节。
 
 ## 0. 一句话
 
@@ -10,7 +10,7 @@ ming 是一个 FastAPI 服务 + 纯静态前端。前端只负责收集输入和
 - 监听地址：127.0.0.1:8765（只给本机反代，不直接暴露）
 - 进程：uvicorn，2 个 worker
 - 无数据库、无用户体系、无持久化上传
-- 运行依赖只有 5 个（见 requirements.txt）
+- 运行依赖只有 6 个（见 requirements.txt，含 liuyao-chart）
 
 ## 1. 架构
 
@@ -137,7 +137,72 @@ bootstrap.sh 会：
     journalctl -u ming -n 100 --no-pager
     journalctl -u ming -f
 
-## 7. 反向代理与 HTTPS
+## 7. 接入解读 LLM（可选）
+
+不配置也能用：前端「解读」tab 只显示提示词（默认收起），复制给任意模型。
+配置后多一个「生成解读」按钮，由服务端调用模型并把结果渲染回页面。
+
+### 7.1 方式 A：OpenAI 兼容 HTTP（DeepSeek 等）
+
+    sudo cp /opt/ming/deploy/env.example /opt/ming/.env
+    sudo nano /opt/ming/.env
+
+填入（DeepSeek 示例）：
+
+    MING_LLM_PROVIDER=http
+    MING_LLM_BASE_URL=https://api.deepseek.com
+    MING_LLM_API_KEY=sk-你的key
+    MING_LLM_MODEL=deepseek-chat
+    MING_LLM_TIMEOUT=120
+
+保存后收紧权限并重启：
+
+    sudo chown ming:ming /opt/ming/.env
+    sudo chmod 600 /opt/ming/.env
+    sudo systemctl restart ming
+
+验证：
+
+    curl -s http://127.0.0.1:8765/api/health | grep -o '"llm":{[^}]*}'
+    # 期望 configured:true
+
+然后打开 https://<DOMAIN>/?demo=2&tab=prompt，点「生成解读」。
+
+如果用的是 opencode 的 OpenAI 兼容服务（例如本地 serve 端口），把 BASE_URL 改成它的
+/v1 地址、API_KEY 按要求填即可，不需要改代码。
+
+### 7.2 方式 B：本地 CLI（opencode / dsh）
+
+适合已经有配好 key 的 CLI、但不想暴露 HTTP 端口的情况。约定：
+
+- 提示词从 **stdin** 进入
+- 回答从 **stdout** 输出
+- 不要把日志打到 stdout
+
+    sudo cp /opt/ming/deploy/env.example /opt/ming/.env
+    sudo nano /opt/ming/.env
+
+填入：
+
+    MING_LLM_PROVIDER=command
+    MING_LLM_COMMAND=/opt/ming/deploy/opencode-llm.sh
+
+按你的 CLI 版本改 deploy/opencode-llm.sh 里的最后一行。先手工验证：
+
+    echo "用一句话介绍六爻" | /opt/ming/deploy/opencode-llm.sh
+
+有正常输出后：
+
+    sudo systemctl restart ming
+
+### 7.3 注意
+
+- /api/interpret 没有鉴权。一旦配置了 Key，**必须**按第 12 节加 basic_auth 或 Cloudflare Access，否则等于把 Key 的额度公开。
+- 提示词约 30–40 KB，模型上下文要够；DeepSeek-chat 足够。
+- 默认超时 120 秒；慢模型可调 MING_LLM_TIMEOUT，最大 600。
+- 前端只把生成结果当参考，不写回报告文件；报告仍是脚本产物 + 可选 interpretation.md。
+
+## 8. 反向代理与 HTTPS
 
 ### 7.1 Caddy（推荐，自动证书）
 
@@ -171,16 +236,17 @@ HTTPS 用 certbot：
     sudo apt install -y certbot python3-certbot-nginx
     sudo certbot --nginx -d <DOMAIN>
 
-## 8. 验收清单
+## 9. 验收清单
 
 按顺序打勾：
 
 - [ ] curl -s https://<DOMAIN>/api/health 返回 ready=true（checks 全 true）
 - [ ] 首页 https://<DOMAIN>/ 能打开
 - [ ] https://<DOMAIN>/?demo=1 能出五术
-- [ ] https://<DOMAIN>/?demo=2&tab=ziwei 能出六术（姻缘 + 飞星）
+- [ ] https://<DOMAIN>/?demo=2&tab=liuyao 能出七术（含六爻、姻缘、飞星）
 - [ ] 报告 tab 能渲染表格与引用
-- [ ] 解读 tab 能复制/下载提示词
+- [ ] 解读 tab 的提示词默认收起，能复制/下载
+- [ ] 如配置了 LLM：/api/health 的 llm.configured=true，点「生成解读」能返回文本
 - [ ] 手机宽度 390px 无横向滚动
 - [ ] journalctl -u ming 无 traceback
 - [ ] 服务器重启后服务自动起来（systemctl is-enabled ming）
@@ -193,7 +259,7 @@ HTTPS 用 certbot：
 
 脚本会检查 /api/health、demo-002、首页和一次 bazi+tarot 起盘；任何一步失败都会非零退出。
 
-## 9. 更新与回滚
+## 10. 更新与回滚
 
 ### 9.1 更新
 
@@ -229,7 +295,7 @@ HTTPS 用 certbot：
 
 建议第一次上线前先备份一份空跑通的目录。
 
-## 10. 日志与监控
+## 11. 日志与监控
 
 - 应用日志：journalctl -u ming
 - Caddy 日志：journalctl -u caddy
@@ -237,7 +303,7 @@ HTTPS 用 certbot：
 - 建议加一个外部 uptime 监控打 /api/health，5 分钟一次
 - 没有内置指标；需要时在 Caddy 侧加 access log 或接 Cloudflare Analytics
 
-## 11. 安全与隐私
+## 12. 安全与隐私
 
 重要：当前应用没有登录。公网可访问意味着任何人都能起盘、消耗 CPU。
 
@@ -257,18 +323,21 @@ HTTPS 用 certbot：
 - 输入含生日等个人信息；服务端不落库，但反向代理会记录 IP 和路径。不要把 access log 公开。
 - 临时目录在 /tmp，请求结束即删；PrivateTmp=true 已隔离。
 - 定期 apt upgrade；只开 22/80/443。
-- 如果以后接在线 LLM，Key 只放服务端环境变量，不要进前端。
+- 配置 LLM 后，/api/interpret 会消耗 Key 额度；必须 basic_auth / Cloudflare Access，并建议在代理层限流。
+- .env 只给 ming:ming、chmod 600；不要把 Key 写进 service 文件或仓库。
+- 前端只拿生成文本，不拿 Key；Key 永远不出现在响应里。
 
-## 12. 已知限制
+## 13. 已知限制
 
 - 姻缘只到生肖层；没有对方八字/紫微合盘。
-- Web 端不调用 LLM；「解读」tab 只生成提示词，需要用户自己粘到任意模型。
+- Web 端默认不调用 LLM；配置 MING_LLM_* 后由 /api/interpret 调用，「解读」tab 才出现「生成解读」。
+- 六爻引擎（liuyao-chart 0.1.0）只装卦，不代取用神；用神与吉凶仍需模型或人来取。
 - 报告里的「综合解读」在 Web 请求中通常是占位，除非案例目录有 interpretation.md（CLI 跑法）。
 - 没有账号、历史记录、收藏；刷新即丢。
 - 塔罗牌义靠模型，脚本只保证抽牌可复现。
 - 奇门/紫微的解释依赖模型对盘面的理解，脚本只保证排盘。
 
-## 13. 故障排查
+## 14. 故障排查
 
 **502 Bad Gateway**
 - uvicorn 没起：systemctl status ming
@@ -296,14 +365,14 @@ HTTPS 用 certbot：
 - 首次请求要 import lunar_python，通常 < 1s
 - 2 个 worker 下并发起盘会排队；1C1G 不建议再调大
 
-## 14. 交接确认
+## 15. 交接确认
 
 接手 agent 完成后请回报：
 
 - 部署路径、运行用户、域名
 - systemctl is-enabled ming 的结果
 - /api/health 的返回
-- 验收清单第 8 节的勾选结果
+- 验收清单第 9 节的勾选结果
 - 是否启用了 basic_auth / Access
 - 备份目录位置与回滚命令
 

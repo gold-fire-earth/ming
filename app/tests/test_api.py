@@ -43,6 +43,8 @@ class TestHealthAndDemo(unittest.TestCase):
         self.assertTrue(body["ok"])
         self.assertTrue(body["ready"])
         self.assertTrue(body["checks"]["bazi"])
+        self.assertTrue(body["checks"]["liuyao_pkg"])
+        self.assertIn("liuyao", body["engines"])
         self.assertIn("yinyuan", body["engines"])
 
     def test_demo_case(self):

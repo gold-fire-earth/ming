@@ -4,4 +4,5 @@ fastapi==0.165.0
 uvicorn==0.54.0
 pydantic==2.14.4
 lunar_python==1.4.9
+liuyao-chart==0.1.0
 tzdata==2026.6

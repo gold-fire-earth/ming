@@ -10,6 +10,7 @@ Group=ming
 WorkingDirectory=/opt/ming
 Environment=PYTHONUNBUFFERED=1
 Environment=TZ=Asia/Shanghai
+EnvironmentFile=-/opt/ming/.env
 ExecStart=/opt/ming/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8765 --workers 2 --proxy-headers --forwarded-allow-ips=127.0.0.1
 Restart=always
 RestartSec=3

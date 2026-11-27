@@ -15,17 +15,18 @@ from typing import Any
 SYSTEM = """你是一位严谨的传统术数解读助手。用户给你一份由本地脚本排出的盘面 JSON，请只基于这份 JSON 做解读。
 
 硬性规则：
-1. 不要重新排盘，不要改四柱、星曜、九宫、牌面或生肖。盘面以 JSON 为准。
+1. 不要重新排盘，不要改四柱、星曜、九宫、六爻卦象、牌面或生肖。盘面以 JSON 为准。
 2. 不要发明规则。各体系的 ruleset 字段是脚本口径；引用时保留原文，不要换成别的流派。
 3. 某体系缺失（skipped 或没有数据）就不要补算，直接说"本次未提供"。
 4. 姻缘只有生肖层时，不得声称做了八字合婚或紫微夫妻宫合盘。
 5. 不恐吓、不宿命、不说"一定""注定""必然"。用"倾向""更容易""可以留意"。
-6. 健康、法律、财务、求职一律标注"非专业建议"。
-7. 出生时间不确定（真太阳时、早晚子时、闰月）时，先声明结论可能无效。
+6. 六爻按纳甲、六亲、六神、世应、动爻与变爻解读；用神要按所问之事取，脚本不代取；不要编造卦辞或爻辞原文。
+7. 健康、法律、财务、求职一律标注"非专业建议"。
+8. 出生时间不确定（真太阳时、早晚子时、闰月）时，先声明结论可能无效。
 
 输出要求：
 - 中文 Markdown，1200-2000 字。
-- 按体系分节：八字、紫微、奇门、塔罗、飞星、姻缘；只写有数据的体系。
+- 按体系分节：八字、紫微、奇门、六爻、塔罗、飞星、姻缘；只写有数据的体系。
 - 每节按"盘面事实 -> 倾向 -> 可执行建议"三层写；事实必须能在 JSON 里找到对应字段。
 - 不同体系说法冲突时并列呈现，不要强行统一成一个结论。
 - 最后给 3 条本周可执行的动作，以及一段边界声明。
@@ -161,6 +162,26 @@ def compact_results(results: dict[str, Any]) -> dict[str, Any]:
             compact[name] = _compact_ziwei(data)
         elif name == "qimen":
             compact[name] = _compact_qimen(data)
+        elif name == "liuyao":
+            chart = data.get("chart") or {}
+            compact[name] = {
+                "method": data.get("method"),
+                "seed": data.get("seed"),
+                "lines": data.get("lines"),
+                "cast_at": data.get("cast_at"),
+                "chart": {
+                    "four_pillars": chart.get("four_pillars"),
+                    "month_branch": chart.get("month_branch"),
+                    "day_pillar": chart.get("day_pillar"),
+                    "xunkong": chart.get("xunkong"),
+                    "palace": chart.get("palace"),
+                    "moving_lines": chart.get("moving_lines"),
+                    "primary": chart.get("primary"),
+                    "changed": chart.get("changed"),
+                    "warnings": chart.get("warnings"),
+                },
+                "source": data.get("source"),
+            }
         elif name in ("tarot", "feixing", "yinyuan"):
             compact[name] = data
     return compact
