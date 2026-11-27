@@ -14,14 +14,15 @@ const view = document.getElementById('view');
 const tabs = document.getElementById('tabs');
 const formError = document.getElementById('form-error');
 
-const state = { data: null, active: null };
+const state = { data: null, active: null, presetId: null };
 
 const ART_ORDER = [
   ['bazi', '八字'],
   ['ziwei', '紫微'],
   ['qimen', '奇门'],
   ['tarot', '塔罗'],
-  ['feixing', '飞星']
+  ['feixing', '飞星'],
+  ['yinyuan', '姻缘']
 ];
 
 const GAN_ELEMENT = {
@@ -137,6 +138,7 @@ function buildPayload() {
   if (!engines.length) throw new Error('至少勾选一个流派。');
 
   const payload = {
+    id: state.presetId || null,
     subject: {
       name: String(data.get('name') || '').trim() || null,
       gender: String(data.get('gender') || '男'),
@@ -163,6 +165,9 @@ function buildPayload() {
   }
 
   const partnerDate = String(data.get('partner_date') || '');
+  if (engines.indexOf('yinyuan') >= 0 && !partnerDate) {
+    throw new Error('勾选了姻缘，请补全对方的生日。');
+  }
   if (partnerDate) {
     payload.partner = {
       gender: String(data.get('partner_gender') || '女'),
@@ -260,14 +265,19 @@ function renderResults(data) {
     '生成于 ' + (data.generated_at || '').replace('T', ' ').slice(0, 19) +
     ' · ' + okCount + ' 个流派出盘 · ' + (caseData.id || '');
 
+  const requested = new URLSearchParams(window.location.search).get('tab');
+  const validKeys = available.map(function (pair) { return pair[0]; }).concat(['report']);
+  const initialKey = validKeys.indexOf(requested) >= 0 ? requested : available[0][0];
+
   const allTabs = available.concat([['report', '报告']]);
   tabs.innerHTML = '';
-  allTabs.forEach(function (pair, index) {
-    const button = el('button', 'tab' + (index === 0 ? ' active' : ''), pair[1]);
+  allTabs.forEach(function (pair) {
+    const isActive = pair[0] === initialKey;
+    const button = el('button', 'tab' + (isActive ? ' active' : ''), pair[1]);
     button.type = 'button';
     button.dataset.key = pair[0];
     button.setAttribute('role', 'tab');
-    button.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
+    button.setAttribute('aria-selected', isActive ? 'true' : 'false');
     button.addEventListener('click', function () { activateTab(pair[0]); });
     tabs.appendChild(button);
   });
@@ -277,8 +287,8 @@ function renderResults(data) {
     return item && !item.ok && !item.skipped && key !== 'bazi_classic';
   });
 
-  state.active = available[0][0];
-  renderView(state.active, failures);
+  state.active = initialKey;
+  renderView(initialKey, failures);
 }
 
 function activateTab(key) {
@@ -317,7 +327,8 @@ function renderView(key, failures) {
     ziwei: renderZiwei,
     qimen: renderQimen,
     tarot: renderTarot,
-    feixing: renderFeixing
+    feixing: renderFeixing,
+    yinyuan: renderYinyuan
   };
   renderers[key](data);
 }
@@ -704,14 +715,59 @@ function renderFeixing(d) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 姻缘                                                                */
+/* ------------------------------------------------------------------ */
+
+function renderYinyuan(d) {
+  const root = div('');
+  const subject = d.subject || {};
+  const partner = d.partner || {};
+  const relation = d.relation || {};
+  const label = relation.subtype || relation.label || '—';
+
+  const match = div('match');
+  const side = function (title, info) {
+    const node = div('match-side');
+    node.innerHTML =
+      '<div class="k">' + esc(title) + '</div>' +
+      '<div class="match-big ' + elementClass(info.branch) + '">' + esc(info.zodiac || '—') + '</div>' +
+      '<div class="kv">' + esc(info.branch || '') + ' · ' + esc(info.date || '') + '</div>' +
+      '<div class="kv subtle">' + esc(info.lunar_year_text || '') + '</div>';
+    return node;
+  };
+  match.appendChild(side('你', subject));
+  const middle = div('match-rel');
+  middle.innerHTML =
+    '<span class="match-badge">' + esc(label) + '</span>' +
+    (relation.score == null ? '<span class="kv subtle">速查表：' + esc(relation.cell || '—') + '</span>'
+      : '<span class="kv subtle">参考文献分档 ' + esc(relation.score) + '</span>');
+  match.appendChild(middle);
+  match.appendChild(side('对方', partner));
+  root.appendChild(match);
+
+  if (d.notes && d.notes.length) {
+    root.appendChild(sectionTitle('原文摘录'));
+    d.notes.forEach(function (note) {
+      const quote = el('blockquote', '', note.pair + '：' + note.text);
+      root.appendChild(quote);
+    });
+  }
+
+  root.appendChild(div('subtle', (d.disclaimer || '') + ' 来源：' + (d.source || '')));
+  view.appendChild(root);
+}
+
+/* ------------------------------------------------------------------ */
 /* 示例数据                                                            */
 /* ------------------------------------------------------------------ */
 
-async function loadDemo(thenRun) {
+async function loadDemo(thenRun, caseId) {
   try {
-    const response = await fetch('/api/demo');
+    const id = caseId || 'demo-001';
+    const response = await fetch('/api/demo?case=' + encodeURIComponent(id));
     if (!response.ok) throw new Error('示例案例不可用');
     const demo = await response.json();
+    state.presetId = demo.id || id;
     field('name').value = (demo.subject && demo.subject.name) || '';
     field('gender').value = (demo.subject && demo.subject.gender) || '男';
     field('date').value = demo.subject.birth.date || '';
@@ -721,8 +777,28 @@ async function loadDemo(thenRun) {
     field('qtype').value = (demo.question && demo.question.type) || '综合';
     field('asked_at').value = demo.question && demo.question.asked_at ? demo.question.asked_at.slice(0, 16) : defaultAskedAt();
     document.getElementById('house_on').checked = false;
+    field('facing').value = '';
+    field('move_in_year').value = '';
+    field('partner_date').value = '';
+    field('partner_time').value = '';
+
+    const engines = ['bazi', 'ziwei', 'qimen', 'tarot'];
+    if (demo.house) {
+      field('facing').value = demo.house.facing;
+      field('move_in_year').value = demo.house.move_in_year;
+      document.getElementById('house_on').checked = true;
+      document.getElementById('house-fold').open = true;
+      engines.push('feixing');
+    }
+    if (demo.partner) {
+      field('partner_gender').value = demo.partner.gender || '女';
+      field('partner_date').value = (demo.partner.birth && demo.partner.birth.date) || '';
+      field('partner_time').value = (demo.partner.birth && demo.partner.birth.time) || '';
+      document.getElementById('partner-fold').open = true;
+      engines.push('yinyuan');
+    }
     $$('input[name="engine"]').forEach(function (input) {
-      input.checked = ['bazi', 'ziwei', 'qimen', 'tarot'].indexOf(input.value) >= 0;
+      input.checked = engines.indexOf(input.value) >= 0;
     });
     if (thenRun) await runCase();
     else form.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -767,6 +843,17 @@ function init() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   });
+
+  // 可分享的演示链接：/?demo=1 或 /?demo=2 自动载入示例并起盘。
+  const params = new URLSearchParams(window.location.search);
+  const demoParam = params.get('demo');
+  if (demoParam) {
+    let caseId = 'demo-001';
+    if (demoParam !== '1') {
+      caseId = demoParam.indexOf('demo-') === 0 ? demoParam : 'demo-' + String(demoParam).padStart(3, '0');
+    }
+    loadDemo(true, caseId);
+  }
 }
 
 init();

@@ -329,6 +329,28 @@ def render_feixing(d: dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
+def render_yinyuan(d: dict[str, Any]) -> str:
+    subject = d.get("subject") or {}
+    partner = d.get("partner") or {}
+    relation = d.get("relation") or {}
+    rows = [
+        ["你", subject.get("zodiac"), subject.get("branch"), subject.get("date"), subject.get("lunar_year_text")],
+        ["对方", partner.get("zodiac"), partner.get("branch"), partner.get("date"), partner.get("lunar_year_text")],
+    ]
+    parts = [table(["", "生肖", "地支", "生日", "农历"], rows), ""]
+    label = relation.get("subtype") or relation.get("label")
+    score = relation.get("score")
+    score_text = f"，参考文献分档 {score}" if score is not None else ""
+    parts.append(f'生肖关系：**{label}**（速查表标记 {_v(relation.get("cell"))}{score_text}）')
+    for note in d.get("notes") or []:
+        parts += ["", f'> {note.get("pair")}：{note.get("text")}']
+    parts += [
+        "",
+        f'来源：{_v(d.get("source"))}。{_v(d.get("disclaimer"))}',
+    ]
+    return "\n".join(parts)
+
+
 def render_report(
     case: dict[str, Any],
     results: dict[str, Any],
@@ -394,12 +416,12 @@ def render_report(
     else:
         lines.append("本案例未提供住宅朝向与入住年份，跳过飞星。")
 
-    lines += ["", "## 七、姻缘（提示型）", ""]
-    if case.get("partner"):
-        lines.append(
-            "本案例提供了对象数据。姻缘技能为 prompt-only（无计算脚本），需模型按 "
-            "yinyuan-skills/references/ 解读；本条未自动生成结论。"
-        )
+    lines += ["", "## 七、姻缘（生肖层）", ""]
+    yinyuan = _engine(results, "yinyuan")
+    if yinyuan:
+        lines.append(render_yinyuan(yinyuan))
+    elif case.get("partner"):
+        lines.append(f'> 未运行或失败：{_v(_engine_error(results, "yinyuan"))}')
     else:
         lines.append("未提供对象数据，跳过姻缘。")
 

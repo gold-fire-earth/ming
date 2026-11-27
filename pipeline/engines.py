@@ -256,6 +256,15 @@ def run_feixing(case: dict[str, Any]) -> tuple[list[str], Any]:
     return cmd, _run_json(cmd)
 
 
+def run_yinyuan(case: dict[str, Any]) -> tuple[list[str], Any]:
+    """姻缘：只跑可确定性的生肖层，具体解读交给 references + 模型。"""
+    if not case.get("partner"):
+        raise EngineError("案例未提供 partner，无法做生肖配对")
+    from .yinyuan import analyze
+
+    return [], analyze(case)
+
+
 ENGINE_LABELS = {
     "bazi": "八字（堪舆子）",
     "bazi_classic": "八字（bazi-skill 零依赖交叉校验）",
@@ -263,6 +272,7 @@ ENGINE_LABELS = {
     "ziwei": "紫微斗数",
     "tarot": "塔罗",
     "feixing": "玄空飞星",
+    "yinyuan": "姻缘（生肖层）",
 }
 
 
@@ -279,6 +289,7 @@ def run_engines(
         "ziwei": lambda: run_ziwei(case, outdir),
         "tarot": lambda: run_tarot(case),
         "feixing": lambda: run_feixing(case),
+        "yinyuan": lambda: run_yinyuan(case),
     }
     results: dict[str, Any] = {}
     for name, fn in runners.items():
@@ -287,6 +298,9 @@ def run_engines(
             continue
         if name == "feixing" and not case.get("house"):
             results[name] = {"ok": False, "skipped": True, "error": "案例未提供 house（朝向 / 入住年份）"}
+            continue
+        if name == "yinyuan" and not case.get("partner"):
+            results[name] = {"ok": False, "skipped": True, "error": "案例未提供 partner（对象数据）"}
             continue
         results[name] = _finish(fn)
     return results

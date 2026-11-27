@@ -1,0 +1,27 @@
+{
+  "seed": 436625,
+  "spread": "three",
+  "spread_name": "三牌阵",
+  "question": "这段关系明年是否适合结婚，现住所需不需要调整",
+  "time_factor": "morning",
+  "cards": [
+    {
+      "position": "过去",
+      "card": "愚者",
+      "orientation": "逆位",
+      "is_major": true
+    },
+    {
+      "position": "现在",
+      "card": "星币七",
+      "orientation": "正位",
+      "is_major": false
+    },
+    {
+      "position": "未来",
+      "card": "宝剑七",
+      "orientation": "逆位",
+      "is_major": false
+    }
+  ]
+}

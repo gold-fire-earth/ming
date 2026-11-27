@@ -86,19 +86,24 @@ ming/
 目标：给定一份出生信息 + 一个问题，跑完确定性排盘，产出一份可复算、可归档的报告。
 
 - `pipeline/engines.py`：只拼命令行、收 JSON，不重写任何术数规则。每个引擎的 `ruleset` / `warnings` 原样带回。
-- `pipeline/report.py`：把 JSON 渲染成 Markdown（四柱、十二宫、九宫、牌阵），不生成吉凶结论。
-- `pipeline/run_case.py`：案例闭环入口；`interpretation.md` 存在时自动拼进「综合解读」。
-- `pipeline/tests/`：案例校验、四柱交叉校验、抽牌可复现、报告结构，7 个用例。
+- `pipeline/report.py`：把 JSON 渲染成 Markdown（四柱、十二宫、九宫、飞星、生肖、牌阵），不生成吉凶结论。
+- `pipeline/yinyuan.py`：姻缘只做可确定性的生肖层——直接解析 `yinyuan-skills/references/zodiac-compatibility.md` 的 12×12 速查表，并摘录原文配对解读；不重写规则。
+- `pipeline/run_case.py`：案例闭环入口；`interpretation.md` 存在时自动拼进「综合解读」，每个引擎的原始输出单独落盘。
+- `pipeline/tests/`：案例校验、四柱交叉校验、抽牌可复现、生肖矩阵、报告结构，12 个用例。
+
+现有案例：`demo-001`（五术，含完整解读）、`demo-002`（六术全开：加虚构对象与住宅，生肖三合 + 双星到向）。
 
 口径优先级：脚本输出 > 模型解读。报告里每一节都能追到 `outputs/*.json`。
 
 ### 可视化界面（WIP）
 
-`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、塔罗与飞星，报告可下载。前端打磨、姻缘接入、部署脚本留给后续。
+`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、塔罗、飞星与姻缘，报告可下载。前端打磨、部署脚本留给后续。
 
 ```bash
 ./.venv/bin/python -m uvicorn app.main:app --port 8765
 # 打开 http://127.0.0.1:8765
+# 演示：/?demo=1（五术）  /?demo=2（六术，含姻缘与飞星）
+# 深链：&tab=yinyuan / &tab=feixing / &tab=report
 ```
 
 ## 七、边界（写死，别越线）

@@ -1,0 +1,63 @@
+{
+  "chart": {
+    "yun": 8,
+    "sit": "子",
+    "facing": "午",
+    "sit_palace": "坎",
+    "face_palace": "离",
+    "tigua": false,
+    "yunpan": {
+      "中": 8,
+      "乾": 9,
+      "兑": 1,
+      "艮": 2,
+      "离": 3,
+      "坎": 4,
+      "坤": 5,
+      "震": 6,
+      "巽": 7
+    },
+    "shan": {
+      "中": 4,
+      "乾": 5,
+      "兑": 6,
+      "艮": 7,
+      "离": 8,
+      "坎": 9,
+      "坤": 1,
+      "震": 2,
+      "巽": 3
+    },
+    "xiang": {
+      "中": 3,
+      "乾": 2,
+      "兑": 1,
+      "艮": 9,
+      "离": 8,
+      "坎": 7,
+      "坤": 6,
+      "震": 5,
+      "巽": 4
+    },
+    "shan_entry": {
+      "n": 4,
+      "by": "巽",
+      "forward": true,
+      "center": 4,
+      "replaced": false
+    },
+    "xiang_entry": {
+      "n": 3,
+      "by": "卯",
+      "forward": false,
+      "center": 3,
+      "replaced": false
+    },
+    "patterns": [
+      "双星到向（当令山向二星同到向首）"
+    ]
+  },
+  "facing_deg": 187.0,
+  "annual_center": 1,
+  "month_center": null
+}

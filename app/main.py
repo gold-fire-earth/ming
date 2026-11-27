@@ -114,7 +114,7 @@ class CasePayload(BaseModel):
     )
 
 
-ALL_ENGINES = ("bazi", "bazi_classic", "qimen", "ziwei", "tarot", "feixing")
+ALL_ENGINES = ("bazi", "bazi_classic", "qimen", "ziwei", "tarot", "feixing", "yinyuan")
 
 
 def _normalize_asked_at(value: str | None) -> str:
@@ -175,10 +175,13 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/demo")
-def demo() -> dict[str, Any]:
+def demo(case: str = "demo-001") -> dict[str, Any]:
     import json
+    import re
 
-    path = ROOT / "cases" / "demo-001" / "case.json"
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", case):
+        raise HTTPException(status_code=400, detail="案例 ID 不合法")
+    path = ROOT / "cases" / case / "case.json"
     if not path.exists():
         raise HTTPException(status_code=404, detail="示例案例不存在")
     return json.loads(path.read_text(encoding="utf-8"))

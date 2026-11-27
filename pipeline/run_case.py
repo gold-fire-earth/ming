@@ -85,6 +85,17 @@ def main(argv: list[str] | None = None) -> int:
 
     results = run_engines(case, outdir, skip)
     outdir.mkdir(parents=True, exist_ok=True)
+    # 每个引擎的原始输出单独落盘，报告里的每一节都能回溯。
+    for name, item in results.items():
+        if not item.get("ok"):
+            continue
+        data = item.get("data")
+        if isinstance(data, str):
+            (outdir / (name + ".md")).write_text(data, encoding="utf-8")
+        else:
+            (outdir / (name + ".json")).write_text(
+                json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
     # 命令里的仓库根路径替换成相对路径，方便提交与换机复跑。
     portable = json.dumps(results, ensure_ascii=False, indent=2).replace(str(ROOT) + "/", "")
     (outdir / "results.json").write_text(portable, encoding="utf-8")

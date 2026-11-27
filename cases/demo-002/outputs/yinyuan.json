@@ -1,0 +1,31 @@
+{
+  "mode": "zodiac-only",
+  "source": "yinyuan-skills/references/zodiac-compatibility.md",
+  "subject": {
+    "date": "2000-02-10",
+    "branch": "辰",
+    "zodiac": "龙",
+    "lunar_year_text": "二〇〇〇年正月初六",
+    "approximate": false
+  },
+  "partner": {
+    "date": "1996-08-20",
+    "branch": "子",
+    "zodiac": "鼠",
+    "lunar_year_text": "一九九六年七月初七",
+    "approximate": false
+  },
+  "relation": {
+    "label": "合",
+    "subtype": "三合",
+    "score": 85,
+    "cell": "合"
+  },
+  "notes": [
+    {
+      "pair": "鼠 + 龙",
+      "text": "鼠的精细配上龙的格局，小处大处都能打配合。"
+    }
+  ],
+  "disclaimer": "生肖配对是八字合婚的简化层，只看出生年份；不代表关系结论。紫微夫妻宫、八字合婚需另跑对应引擎与 references。"
+}

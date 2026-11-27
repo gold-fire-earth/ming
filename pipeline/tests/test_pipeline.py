@@ -11,11 +11,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
-from pipeline.engines import run_bazi, run_tarot, tarot_seed, tarot_time_factor  # noqa: E402
+from pipeline.engines import run_bazi, run_tarot, run_yinyuan, tarot_seed, tarot_time_factor  # noqa: E402
 from pipeline.report import render_report  # noqa: E402
 from pipeline.run_case import CaseError, load_case, validate_case  # noqa: E402
+from pipeline.yinyuan import analyze, pair_notes, relation_detail, relation_label, zodiac_for_date  # noqa: E402
 
 DEMO = ROOT / "cases" / "demo-001" / "case.json"
+DEMO2 = ROOT / "cases" / "demo-002" / "case.json"
 
 
 class TestCaseLoading(unittest.TestCase):
@@ -54,6 +56,41 @@ class TestEngines(unittest.TestCase):
     def test_time_factor_from_asked_at(self):
         case = load_case(DEMO)
         self.assertEqual(tarot_time_factor(case), "morning")
+
+
+class TestYinyuan(unittest.TestCase):
+    def test_zodiac_uses_lunar_year(self):
+        self.assertEqual(zodiac_for_date("2000-02-10")["zodiac"], "龙")
+        # 1990-01-20 仍在己巳农历年内，不能按公历年直接减 4。
+        self.assertEqual(zodiac_for_date("1990-01-20")["zodiac"], "蛇")
+
+    def test_matrix_labels_and_subtypes(self):
+        self.assertEqual(relation_label("鼠", "牛"), "合")
+        self.assertEqual(relation_detail("子", "丑", "合")["subtype"], "六合")
+        self.assertEqual(relation_label("鼠", "龙"), "合")
+        self.assertEqual(relation_detail("子", "辰", "合")["subtype"], "三合")
+        self.assertEqual(relation_label("鼠", "马"), "冲")
+        self.assertEqual(relation_label("鼠", "羊"), "害")
+        self.assertEqual(relation_label("鼠", "兔"), "刑")
+        self.assertEqual(relation_label("龙", "龙"), "普")
+
+    def test_reference_note_is_extracted(self):
+        notes = pair_notes("鼠", "牛")
+        self.assertTrue(notes)
+        self.assertIn("子丑合化土", notes[0]["text"])
+
+    def test_demo2_pair_is_sanhe(self):
+        case = load_case(DEMO2)
+        _, data = run_yinyuan(case)
+        self.assertEqual(data["relation"]["subtype"], "三合")
+        self.assertEqual(data["relation"]["score"], 85)
+        self.assertEqual(data["subject"]["zodiac"], "龙")
+        self.assertEqual(data["partner"]["zodiac"], "鼠")
+
+    def test_analyze_requires_partner(self):
+        case = load_case(DEMO)
+        with self.assertRaises(ValueError):
+            analyze(case)
 
 
 class TestReport(unittest.TestCase):

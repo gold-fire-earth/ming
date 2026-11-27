@@ -1,0 +1,42 @@
+{
+  "id": "demo-002",
+  "title": "示例案例 · 姻缘与住宅（虚构数据）",
+  "subject": {
+    "name": "示例对象",
+    "gender": "男",
+    "birth": {
+      "calendar": "solar",
+      "date": "2000-02-10",
+      "time": "08:30",
+      "place": "湖北",
+      "longitude": null
+    }
+  },
+  "partner": {
+    "name": "示例对象 B",
+    "gender": "女",
+    "birth": {
+      "calendar": "solar",
+      "date": "1996-08-20",
+      "time": "10:10",
+      "place": "上海",
+      "longitude": null
+    }
+  },
+  "question": {
+    "text": "这段关系明年是否适合结婚，现住所需不需要调整",
+    "type": "感情",
+    "asked_at": "2026-11-27T10:20:00+08:00",
+    "city": "上海"
+  },
+  "tarot": {
+    "spread": "three",
+    "seed": null,
+    "time_factor": null
+  },
+  "house": {
+    "facing": 187,
+    "move_in_year": 2018,
+    "annual": 2026
+  }
+}

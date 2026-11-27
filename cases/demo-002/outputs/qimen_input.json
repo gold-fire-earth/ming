@@ -1,0 +1,12 @@
+{
+  "time_input": {
+    "year": 2026,
+    "month": 11,
+    "day": 27,
+    "hour": 10,
+    "minute": 20
+  },
+  "question_type": "感情",
+  "question_goal": "这段关系明年是否适合结婚，现住所需不需要调整",
+  "city": "上海"
+}
