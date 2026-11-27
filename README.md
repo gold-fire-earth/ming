@@ -135,6 +135,8 @@ ming/
     ./dev.sh                      # 读取 .env，带 --reload
     # 8765 被占用时：PORT=8766 ./dev.sh
 
+生成结果会显示在「解读」tab，并替换「报告」视图里的「尚未生成解读」占位；这是浏览器端的合并，不会写回 report.md。
+
 Key 只放服务端环境变量，不要进前端。详细部署见 [docs/deploy.md](docs/deploy.md) 第 7 节。
 
 ## 七、部署（交给云服务器 agent）

@@ -344,20 +344,21 @@ function renderView(key, failures) {
     return;
   }
   if (key === 'report') {
+    const reportText = reportWithInterpretation();
     const toolbar = div('prompt-toolbar');
     const copyButton = el('button', 'ghost', '复制 Markdown');
     copyButton.type = 'button';
-    copyButton.addEventListener('click', function () { copyText(state.data.report || '', copyButton); });
+    copyButton.addEventListener('click', function () { copyText(reportText, copyButton); });
     const downloadButton = el('button', 'ghost', '下载 .md');
     downloadButton.type = 'button';
     downloadButton.addEventListener('click', function () {
-      downloadText(state.data.report || '', (state.data.case.id || 'ming-case') + '-report.md');
+      downloadText(reportText, (state.data.case.id || 'ming-case') + '-report.md');
     });
     toolbar.appendChild(copyButton);
     toolbar.appendChild(downloadButton);
     view.appendChild(toolbar);
     const article = div('md');
-    article.innerHTML = renderMarkdown(state.data.report || '');
+    article.innerHTML = renderMarkdown(reportText);
     view.appendChild(article);
     return;
   }
@@ -1066,6 +1067,20 @@ function renderMarkdown(markdown) {
 /* 解读 tab：默认收起提示词，可调用已配置的 LLM                          */
 /* ------------------------------------------------------------------ */
 
+function reportWithInterpretation() {
+  const report = state.data.report || '';
+  if (!state.interpretation) return report;
+  const marker = '> 尚未生成解读';
+  const markerIndex = report.indexOf(marker);
+  if (markerIndex < 0) return report;
+  const appendixIndex = report.indexOf('## 十、附录');
+  const head = appendixIndex >= 0 ? report.slice(0, appendixIndex) : report;
+  const tail = appendixIndex >= 0 ? report.slice(appendixIndex) : '';
+  const headMarker = head.indexOf(marker);
+  if (headMarker < 0) return report;
+  return head.slice(0, headMarker) + state.interpretation.text.trim() + String.fromCharCode(10, 10) + tail;
+}
+
 function paintInterpretation(box) {
   box.innerHTML = '';
   if (!state.interpretation) {
@@ -1241,7 +1256,7 @@ function init() {
 
   document.getElementById('download-report').addEventListener('click', function () {
     if (!state.data) return;
-    downloadText(state.data.report || '', (state.data.case.id || 'ming-case') + '-report.md');
+    downloadText(reportWithInterpretation(), (state.data.case.id || 'ming-case') + '-report.md');
   });
 
   document.getElementById('download-case').addEventListener('click', function () {
