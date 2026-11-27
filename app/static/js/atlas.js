@@ -49,16 +49,16 @@ export function drawHero(svg) {
     );
   }
 
-  orbit.push(`<circle cx="${cx}" cy="${cy}" r="314" fill="none" stroke="var(--hero-line)" stroke-width="0.8" opacity="0.55"/>`);
-  orbit.push(`<circle cx="${cx}" cy="${cy}" r="242" fill="none" stroke="var(--hero-line)" stroke-width="0.5" stroke-dasharray="2 7" opacity="0.7"/>`);
-  orbit.push(`<circle cx="${cx}" cy="${cy}" r="154" fill="none" stroke="var(--hero-line)" stroke-width="0.5" opacity="0.4"/>`);
-  orbit.push(`<circle cx="${cx}" cy="${cy}" r="396" fill="none" stroke="var(--hero-line)" stroke-width="0.6" opacity="0.24"/>`);
+  orbit.push(`<circle cx="${cx}" cy="${cy}" r="314" fill="none" stroke="var(--hero-line)" stroke-width="0.9" opacity="0.7"/>`);
+  orbit.push(`<circle cx="${cx}" cy="${cy}" r="242" fill="none" stroke="var(--hero-line)" stroke-width="0.6" stroke-dasharray="2 7" opacity="0.82"/>`);
+  orbit.push(`<circle cx="${cx}" cy="${cy}" r="154" fill="none" stroke="var(--hero-line)" stroke-width="0.6" opacity="0.52"/>`);
+  orbit.push(`<circle cx="${cx}" cy="${cy}" r="396" fill="none" stroke="var(--hero-line)" stroke-width="0.7" opacity="0.34"/>`);
 
   const branches = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
   branches.forEach((name, index) => {
     const [x, y] = polar(cx, cy, 340, index * 30);
     orbit.push(
-      `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="var(--font-serif)" font-size="11" fill="var(--night-muted)" opacity="0.72">${name}</text>`
+      `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="var(--font-serif)" font-size="12" fill="var(--night-muted)" opacity="0.9">${name}</text>`
     );
   });
 
@@ -66,15 +66,32 @@ export function drawHero(svg) {
   orbit.push(`<path d="${arc(cx, cy, 300, -28, 38)}" fill="none" stroke="var(--gate-accent)" stroke-width="1.4" opacity="0.6"/>`);
   parts.push(`<g class="gate-orbit">${orbit.join('')}</g>`);
 
+  // 北极星：让盘心有“眼睛”
+  parts.push(`<circle cx="${cx}" cy="${cy}" r="1.8" fill="var(--night-ink)" opacity="0.95"/>`);
+  parts.push(`<circle cx="${cx}" cy="${cy}" r="13" fill="none" stroke="var(--hero-line)" stroke-width="0.7" opacity="0.75"/>`);
+  parts.push(`<circle cx="${cx}" cy="${cy}" r="30" fill="none" stroke="var(--hero-line)" stroke-width="0.5" opacity="0.34"/>`);
+
+  // 北斗：只画一组真实星座，给“观星”一个落点
+  const dipper = [[846, 148], [900, 120], [960, 164], [1018, 222], [1086, 202], [1152, 264], [1228, 242]];
+  const dipperPath = dipper
+    .map(([x, y], index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`)
+    .join(' ');
+  parts.push(`<path d="${dipperPath}" fill="none" stroke="var(--hero-line)" stroke-width="0.9" opacity="0.42"/>`);
+  dipper.forEach(([x, y], index) => {
+    parts.push(
+      `<circle cx="${x}" cy="${y}" r="${index % 3 === 0 ? 2.8 : 2.1}" fill="var(--night-ink)" opacity="0.95"/>`
+    );
+  });
+
   const stars = [];
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 280; i++) {
     const angle = random() * TAU;
-    const radius = 28 + Math.sqrt(random()) * 360;
+    const radius = 28 + Math.sqrt(random()) * 370;
     const x = cx + Math.cos(angle) * radius * 1.24;
-    const y = cy + Math.sin(angle) * radius * 0.82;
+    const y = cy + Math.sin(angle) * radius * 0.84;
     if (x < 300 || y < 12 || y > height - 12) continue;
-    const r = 0.55 + random() * 1.4;
-    const opacity = 0.24 + random() * 0.5;
+    const r = 0.65 + random() * 1.9;
+    const opacity = 0.38 + random() * 0.57;
     const delay = (random() * 8).toFixed(2);
     const duration = (4 + random() * 5).toFixed(2);
     stars.push(

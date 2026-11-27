@@ -27,10 +27,10 @@ const ENGINE_PRESETS = {
 };
 
 const GATE_LINES = [
-  ['把盘排清', '再谈<em>吉凶</em>'],
-  ['七术排盘', '<em>本地</em>可复算'],
-  ['先看盘面', '再谈<em>倾向</em>'],
-  ['不预置', '<em>吉凶</em>结论']
+  ['星汉灿烂', '若出其里', '曹操《观沧海》'],
+  ['迢迢牵牛星', '皎皎河汉女', '《古诗十九首》'],
+  ['天阶夜色凉如水', '卧看牵牛织女星', '杜牧《秋夕》'],
+  ['观乎天文', '以察时变', '《周易·贲卦》']
 ];
 
 const RITUAL_STEPS = [
@@ -61,9 +61,11 @@ let gateIndex = 0;
 function paintGateLine(index, animate) {
   const title = $('#gate-title');
   if (!title) return;
-  const [first, second] = GATE_LINES[index % GATE_LINES.length];
+  const [first, second, source] = GATE_LINES[index % GATE_LINES.length];
   const apply = () => {
     title.innerHTML = `<span>${first}</span><span>${second}</span>`;
+    const sourceNode = $('#gate-source');
+    if (sourceNode) sourceNode.textContent = source;
   };
   if (!animate) {
     apply();
@@ -138,6 +140,32 @@ function initLumen() {
   step();
 }
 
+function initDial() {
+  const gate = $('#gate');
+  const art = $('#gate-art');
+  if (!gate || !art) return;
+  let timer = 0;
+
+  const light = () => {
+    gate.classList.add('is-lit');
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => gate.classList.remove('is-lit'), 1800);
+  };
+
+  gate.addEventListener('pointermove', (event) => {
+    if (event.clientX > window.innerWidth * 0.42) {
+      gate.classList.add('is-lit');
+    } else {
+      gate.classList.remove('is-lit');
+    }
+  });
+
+  gate.addEventListener('pointerleave', () => gate.classList.remove('is-lit'));
+  gate.addEventListener('pointerdown', (event) => {
+    if (event.clientX > window.innerWidth * 0.42) light();
+  });
+}
+
 function enterApp(origin, immediate) {
   const gate = $('#gate');
   const app = $('#app');
@@ -184,33 +212,10 @@ function enterApp(origin, immediate) {
   window.setTimeout(() => flare.classList.remove('is-on'), 1500);
 }
 
-/* 主题 ---------------------------------------------------------------- */
-
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  try {
-    localStorage.setItem('ming-theme', theme);
-  } catch (err) {
-    /* 隐私模式下写不了，忽略 */
-  }
-}
+/* 单主题：墨夜 ------------------------------------------------------ */
 
 function initTheme() {
-  let saved = null;
-  try {
-    saved = localStorage.getItem('ming-theme');
-  } catch (err) {
-    saved = null;
-  }
-  const forced = new URLSearchParams(window.location.search).get('theme');
-  if (forced === 'dark' || forced === 'light') saved = forced;
-  if (saved !== 'dark' && saved !== 'light') {
-    saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
-  applyTheme(saved);
-  $('#theme-toggle').addEventListener('click', () => {
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-  });
+  document.documentElement.dataset.theme = 'dark';
 }
 
 /* 健康检查 ------------------------------------------------------------ */
@@ -831,6 +836,7 @@ function init() {
   buildRitual($('#ritual-ring'));
   paintGateLine(0, false);
   initLumen();
+  initDial();
 
   setSound(soundEnabled(), false);
 

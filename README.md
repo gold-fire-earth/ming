@@ -108,19 +108,20 @@ ming/
 
 ### 可视化界面
 
-`app/` 是 FastAPI + 原生前端（无构建、无框架、无 CDN）。视觉方向是「**观星台 → 档案**」：门页是夜里的观测仪器，进入后是白天的盘面档案。完整规范见 [docs/DESIGN.md](docs/DESIGN.md)，验收清单见 [docs/ui-review.md](docs/ui-review.md)。
+`app/` 是 FastAPI + 原生前端（无构建、无框架、无 CDN）。视觉方向是「**观星台 → 档案**」：门页是夜里的观测仪器，进入后仍是同一夜色的盘面档案。完整规范见 [docs/DESIGN.md](docs/DESIGN.md)，验收清单见 [docs/ui-review.md](docs/ui-review.md)。
 
-![门页 v2](docs/screenshots/v2/gate-desktop.png)
+![门页 v3](docs/screenshots/v2/gate-desktop.png)
 
-- **设计令牌**：`app/static/tokens.css`（宣纸日 / 墨夜两套）+ `app.css`（布局与组件）+ `arts.css`（七术图形）。
-- **门页 v2**：满版宋体大标题 + 右侧被裁切的二十八宿观测盘（十二支方位、150 颗左右的星、细弧），没有萤火/流星/竖排口号；标题不再用毛笔楷体，WenKai 只保留给品牌印章「命」。文案是「把盘排清，再谈吉凶」。
+- **设计令牌**：`app/static/tokens.css`（单一墨夜；浅色只用于打印）+ `app.css`（布局与组件）+ `arts.css`（七术图形）。
+- **门页 v3**：满版宋体诗句「星汉灿烂 / 若出其里」+ 出处，右侧被裁切的二十八宿观测盘（十二支方位、北斗、北极星、280 颗左右的星、细弧）；盘面 11 秒呼吸明暗，鼠标移到右半屏或触屏点右侧会提亮。没有萤火/流星/竖排口号/主题切换；WenKai 只保留给品牌印章「命」，品牌字是「ming · FORTUNE」。
+- **主动作**：不是「进入工作台」实底按钮，而是文绉绉的文字链接「推门入盘」；点击任意处也可进入。
 - **入场**：指针光斑、点击点亮、三层光环、星野提亮后切页；深链 `?demo=` / `?tab=` 跳过门页，`?enter=1` 重看入场；prefers-reduced-motion 直落。
 - **环境音**：右上角喇叭开关（默认关，localStorage 记忆），WebAudio 现场合成，无音频文件。
 - **起盘仪式**：布盘 → 定局 → 观象 → 起运四步，最少 1.1 秒再落盘。
 - **流派选择**：默认全不选；「常用五术 / 全选 / 清空」，选择记在 localStorage。
 - **七术图形**：八字四柱竖向盘 + 五行双环 + 大运轴；紫微 4×4 十二宫，点宫切换三方四正；奇门洛书九宫四层；飞星山向运三数盘；六爻本卦/变卦线绘（动爻朱砂、世应、六神六亲纳甲对齐）；塔罗自绘牌框；姻缘双生肖印 + 关系线。每张图配可见 `<details>` 数据表兜底。
 - **前端结构**：`app/static/app.js` 只管状态/表单/tab/解读/下载；渲染器在 `app/static/js/arts/*.js`，签名统一为 `render(data) -> HTMLElement`。
-- 深浅色、报告复制、案例 JSON 下载、tab 方向键；390px CDP 实测 `scrollWidth=390`，无横向溢出。
+- 报告复制、案例 JSON 下载、tab 方向键；390px CDP 实测 `scrollWidth=390`，无横向溢出。
 
 ```bash
 # 方式一：仓库自带的启动脚本（会读 config.env、带 --reload）
