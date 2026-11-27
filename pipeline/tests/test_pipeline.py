@@ -17,14 +17,14 @@ from pipeline.report import render_report  # noqa: E402
 from pipeline.run_case import CaseError, load_case, validate_case  # noqa: E402
 from pipeline.yinyuan import analyze, pair_notes, relation_detail, relation_label, zodiac_for_date  # noqa: E402
 
-DEMO = ROOT / "cases" / "demo-001" / "case.json"
+DEMO = ROOT / "cases" / "demo-003" / "case.json"
 DEMO2 = ROOT / "cases" / "demo-002" / "case.json"
 
 
 class TestCaseLoading(unittest.TestCase):
     def test_demo_case_loads(self):
         case = load_case(DEMO)
-        self.assertEqual(case["id"], "demo-001")
+        self.assertEqual(case["id"], "demo-003")
         self.assertEqual(case["subject"]["gender"], "男")
 
     def test_missing_question_is_rejected(self):
@@ -45,7 +45,7 @@ class TestEngines(unittest.TestCase):
         case = load_case(DEMO)
         _, data = run_bazi(case)
         pillars = [p["ganzhi"] for p in data["pillars"]]
-        self.assertEqual(pillars, ["庚辰", "戊寅", "戊戌", "丙辰"])
+        self.assertEqual(pillars, ["戊寅", "甲寅", "庚戌", "庚辰"])
 
     def test_tarot_is_reproducible(self):
         case = load_case(DEMO)
@@ -126,7 +126,7 @@ class TestPrompt(unittest.TestCase):
         prompt = build_prompt(case, results)
         self.assertIn("不要重新排盘", prompt)
         self.assertIn("健康、法律、财务、求职", prompt)
-        self.assertIn("庚辰", prompt)
+        self.assertIn("戊寅", prompt)
         self.assertIn("硬性规则", prompt)
         self.assertNotIn("/Users/", prompt)
         self.assertNotIn("duration_ms", prompt)
@@ -152,7 +152,7 @@ class TestReport(unittest.TestCase):
             self.assertIn(heading, report)
         self.assertIn("测试解读。", report)
         self.assertIn("不构成医疗、法律、财务", report)
-        self.assertIn("庚辰", report)
+        self.assertIn("戊寅", report)
 
 
 if __name__ == "__main__":

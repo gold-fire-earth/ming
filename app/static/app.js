@@ -589,16 +589,6 @@ function renderResults(data) {
   resultContent.hidden = false;
 
   const caseData = data.case || {};
-  const caseId = String(caseData.id || '');
-  let caseRef = '';
-  if (caseId.startsWith('demo-')) {
-    caseRef = 'CASE ' + caseId.slice(5).toUpperCase();
-  } else if (caseId.startsWith('web-')) {
-    caseRef = '新盘';
-  } else if (caseId) {
-    caseRef = caseId.toUpperCase();
-  }
-  $('#result-kicker').textContent = caseRef;
   $('#result-title').textContent = caseData.title || caseData.id || '盘';
   $('#result-meta').textContent =
     '生成于 ' + String(data.generated_at || '').replace('T', ' ').slice(0, 19) +

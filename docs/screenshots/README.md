@@ -6,6 +6,6 @@
   - gate-desktop.png / gate-mobile.png：门页 v9（卜 · fortune-telling）
   - gate-lit.png：鼠标靠近右侧星盘后的提亮/旋转状态
   - app-desktop.png / app-mobile.png：工作台 v2 对象页（分步表单 + 同高）
-  - app-result.png：工作台 v2 结果页（CASE 编号 + 栏内滚动）
+  - app-result.png：工作台 v2 结果页（盘成题记 + 栏内滚动）
 
 当前规范见 [../DESIGN.md](../DESIGN.md)；验收清单见 [../ui-review.md](../ui-review.md)。

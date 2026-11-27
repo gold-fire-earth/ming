@@ -2,8 +2,8 @@
 """跑完一个案例的闭环：确定性排盘 -> 输出归档 -> Markdown 报告。
 
 用法：
-    ./.venv/bin/python pipeline/run_case.py cases/demo-001/case.json
-    ./.venv/bin/python pipeline/run_case.py cases/demo-001/case.json --skip feixing
+    ./.venv/bin/python pipeline/run_case.py cases/demo-003/case.json
+    ./.venv/bin/python pipeline/run_case.py cases/demo-003/case.json --skip feixing
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def validate_case(case: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="跑完一个术数案例的本地闭环")
-    parser.add_argument("case", type=Path, help="案例 JSON 路径，如 cases/demo-001/case.json")
+    parser.add_argument("case", type=Path, help="案例 JSON 路径，如 cases/demo-003/case.json")
     parser.add_argument(
         "--skip",
         default="",
