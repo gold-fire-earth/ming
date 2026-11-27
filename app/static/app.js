@@ -289,6 +289,10 @@ function renderResults(data) {
 
   state.active = initialKey;
   renderView(initialKey, failures);
+
+  if (window.matchMedia('(max-width: 980px)').matches) {
+    document.getElementById('result-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function activateTab(key) {
