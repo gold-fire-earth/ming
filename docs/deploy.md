@@ -57,12 +57,14 @@ ming 是一个 FastAPI 服务 + 纯静态前端。前端只负责收集输入和
       --exclude '.pytest_cache' \
       --exclude 'Master-skill' \
       --exclude 'docs/screenshots' \
+      --exclude 'config.env' \
       ~/code/mine/ming/ ming@<SERVER_IP>:/opt/ming/
 
 说明：
 
 - 排除 Master-skill：它只是安装器，Web 应用不依赖，能省 19 MB。
 - 排除 docs/screenshots：只是文档图，不影响运行。
+- 排除 config.env：本机的 key 不要带上服务器，服务器上单独写一份（见第 7 节）。
 - 首次不要加 --delete；确认目录对了再加，避免误删服务器上的 cases。
 - 服务器上没有 ming 用户时先建：sudo useradd -m -s /bin/bash ming
 
@@ -139,13 +141,22 @@ bootstrap.sh 会：
 
 ## 7. 接入解读 LLM（可选）
 
-不配置也能用：前端「解读」tab 只显示提示词（默认收起），复制给任意模型。
+不配置也能用：前端「解读」tab 只显示提示词，复制给任意模型。
 配置后多一个「生成解读」按钮，由服务端调用模型并把结果渲染回页面。
 
-### 7.1 方式 A：OpenAI 兼容 HTTP（DeepSeek 等）
+只支持 OpenAI 兼容的 `/chat/completions`（DeepSeek 或自建网关）。
 
-    sudo cp /opt/ming/deploy/env.example /opt/ming/.env
-    sudo nano /opt/ming/.env
+### 7.1 写入 config.env
+
+服务器有交互终端时，直接跑配置向导（会隐藏输入 key 并测试连接）：
+
+    cd /opt/ming
+    sudo -u ming ./configure
+
+没有 TTY（例如云端 agent 批处理）时，手工复制模板：
+
+    sudo cp /opt/ming/config.example.env /opt/ming/config.env
+    sudo nano /opt/ming/config.env
 
 填入（DeepSeek 示例）：
 
@@ -157,54 +168,33 @@ bootstrap.sh 会：
 
 保存后收紧权限并重启：
 
-    sudo chown ming:ming /opt/ming/.env
-    sudo chmod 600 /opt/ming/.env
+    sudo chown ming:ming /opt/ming/config.env
+    sudo chmod 600 /opt/ming/config.env
     sudo systemctl restart ming
 
 验证：
 
     curl -s http://127.0.0.1:8765/api/health | grep -o '"llm":{[^}]*}'
-    # 期望 configured:true
+    # 期望 "configured":true，"source":"file"
 
 然后打开 https://<DOMAIN>/?demo=2&tab=prompt，点「生成解读」。
 
-如果用的是 opencode 的 OpenAI 兼容服务（例如本地 serve 端口），把 BASE_URL 改成它的
-/v1 地址、API_KEY 按要求填即可，不需要改代码。
+如果用的是自建 OpenAI 兼容网关，把 BASE_URL 改成它的 /v1 地址、API_KEY 按要求填即可，
+不需要改代码。
 
-### 7.2 方式 B：本地 CLI（opencode / dsh）
+### 7.2 注意
 
-适合已经有配好 key 的 CLI、但不想暴露 HTTP 端口的情况。约定：
-
-- 提示词从 **stdin** 进入
-- 回答从 **stdout** 输出
-- 不要把日志打到 stdout
-
-    sudo cp /opt/ming/deploy/env.example /opt/ming/.env
-    sudo nano /opt/ming/.env
-
-填入：
-
-    MING_LLM_PROVIDER=command
-    MING_LLM_COMMAND=/opt/ming/deploy/opencode-llm.sh
-
-按你的 CLI 版本改 deploy/opencode-llm.sh 里的最后一行。先手工验证：
-
-    echo "用一句话介绍六爻" | /opt/ming/deploy/opencode-llm.sh
-
-有正常输出后：
-
-    sudo systemctl restart ming
-
-### 7.3 注意
-
-- /api/interpret 没有鉴权。一旦配置了 Key，**必须**按第 12 节加 basic_auth 或 Cloudflare Access，否则等于把 Key 的额度公开。
+- `config.env` 放在项目根目录，**不在 `/static` 下**，不会被 HTTP 静态托管；但仍要 chmod 600。
+- `/api/interpret` 没有鉴权。一旦配置了 Key，**必须**按第 12 节加 basic_auth 或 Cloudflare Access，否则等于把 Key 的额度公开。
+- `app/settings.py` 每次请求重读 `config.env`，改完不需要重启；但 systemd 只管环境变量，文件权限变更才需要 restart。
+- 未配置 / key 仍是占位符 / base_url 不合法时，`/api/health` 的 `llm.error` 会说明具体原因。
 - 提示词约 30–40 KB，模型上下文要够；DeepSeek-chat 足够。
 - 默认超时 120 秒；慢模型可调 MING_LLM_TIMEOUT，最大 600。
 - 前端只把生成结果当参考，不写回报告文件；报告仍是脚本产物 + 可选 interpretation.md。
 
 ## 8. 反向代理与 HTTPS
 
-### 7.1 Caddy（推荐，自动证书）
+### 8.1 Caddy（推荐，自动证书）
 
     sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
     curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
@@ -223,7 +213,7 @@ Caddy 会自动申请 Let's Encrypt 证书；域名 A 记录没生效时会失�
 
     journalctl -u caddy -n 100 --no-pager
 
-### 7.2 Nginx 替代
+### 8.2 Nginx 替代
 
     sudo apt install -y nginx
     sudo cp /opt/ming/deploy/nginx.conf /etc/nginx/sites-available/ming
@@ -324,7 +314,7 @@ HTTPS 用 certbot：
 - 临时目录在 /tmp，请求结束即删；PrivateTmp=true 已隔离。
 - 定期 apt upgrade；只开 22/80/443。
 - 配置 LLM 后，/api/interpret 会消耗 Key 额度；必须 basic_auth / Cloudflare Access，并建议在代理层限流。
-- .env 只给 ming:ming、chmod 600；不要把 Key 写进 service 文件或仓库。
+- config.env 只给 ming:ming、chmod 600；不要把 Key 写进 service 文件或仓库。
 - 前端只拿生成文本，不拿 Key；Key 永远不出现在响应里。
 
 ## 13. 已知限制

@@ -2,6 +2,12 @@
 
 只做三件事：校验输入、调用 pipeline 引擎、把结构化结果交给前端。
 不在这里重写任何术数规则，也不生成吉凶结论。
+
+启动（必须在项目根目录，用仓库里的 .venv）：
+  ./dev.sh
+  ./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
+  ./.venv/bin/python -m app.main --port 8080
+不要 `python app/main.py`：本文件用包内相对导入，不能当脚本跑。
 """
 
 from __future__ import annotations
@@ -118,7 +124,7 @@ class CasePayload(BaseModel):
     house: House | None = None
     engines: list[str] | None = Field(
         default=None,
-        description="要运行的引擎；省略表示全部。可选 bazi/bazi_classic/qimen/ziwei/tarot/feixing",
+        description="要运行的引擎；省略表示全部。可选 bazi/bazi_classic/qimen/ziwei/liuyao/tarot/feixing/yinyuan",
     )
 
 
@@ -243,10 +249,11 @@ def run_case(payload: CasePayload) -> dict[str, Any]:
 def interpret(request: InterpretRequest) -> dict[str, Any]:
     config = load_config()
     if not config.configured:
-        raise HTTPException(
-            status_code=503,
-            detail="未配置 LLM。设置 MING_LLM_BASE_URL + MING_LLM_API_KEY，或 MING_LLM_COMMAND 后重启服务。",
+        detail = config.error or (
+            "未配置解读模型：在项目根目录创建 config.env（可复制 config.example.env），"
+            "填入 MING_LLM_API_KEY 后重启服务。"
         )
+        raise HTTPException(status_code=503, detail=detail)
     try:
         text = generate(request.prompt, config)
     except LLMError as exc:
@@ -254,7 +261,7 @@ def interpret(request: InterpretRequest) -> dict[str, Any]:
     return {
         "text": text,
         "provider": config.provider,
-        "model": config.model or (DEFAULT_MODEL if config.provider == "http" else None),
+        "model": config.model or DEFAULT_MODEL,
     }
 
 
@@ -264,3 +271,20 @@ def index() -> FileResponse:
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+if __name__ == "__main__":
+    # 在项目根目录运行：./.venv/bin/python -m app.main --port 8080
+    # 注意：不要用 python app/main.py，包内相对导入会失败。
+    import argparse
+    import os
+
+    import uvicorn
+
+    parser = argparse.ArgumentParser(description="ming 本地服务")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
+    parser.add_argument("--reload", action="store_true", help="改代码自动重载")
+    args = parser.parse_args()
+
+    uvicorn.run("app.main:app", host=args.host, port=args.port, reload=args.reload)

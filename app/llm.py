@@ -1,30 +1,31 @@
 """可配置的解读 LLM 适配层。
 
-支持两种后端：
-- http：任意 OpenAI 兼容的 /chat/completions（DeepSeek、opencode serve 等）
-- command：把提示词从 stdin 喂给本地 CLI，stdout 即回答（dsh / opencode run 的包装）
+只有一种后端：任意 OpenAI 兼容的 ``/chat/completions``（DeepSeek 等）。
 
-配置全部来自环境变量，Key 不出现在响应或日志里：
-  MING_LLM_PROVIDER=http|command|none
+配置来自项目根目录的 ``config.env``（见 config.example.env），
+进程环境变量优先。Key 不会出现在响应、日志或 /api/health 里：
+
+  MING_LLM_PROVIDER=http
   MING_LLM_BASE_URL=https://api.deepseek.com
   MING_LLM_API_KEY=sk-...
   MING_LLM_MODEL=deepseek-chat
   MING_LLM_TIMEOUT=120
-  MING_LLM_COMMAND="opencode run --model ..."
 """
 
 from __future__ import annotations
 
 import json
-import os
-import shlex
-import subprocess
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
+
+from .settings import config_path, load_env
 
 DEFAULT_MODEL = "deepseek-chat"
 MAX_PROMPT_CHARS = 200_000
+
+_PLACEHOLDERS = ("在这里填", "your-api-key", "your_key", "sk-xxx", "sk-...")
 
 
 class LLMError(RuntimeError):
@@ -33,63 +34,85 @@ class LLMError(RuntimeError):
 
 @dataclass(frozen=True)
 class LLMConfig:
-    provider: str
+    provider: str = "none"
     base_url: str = ""
     api_key: str = ""
     model: str = ""
-    command: str = ""
     timeout: int = 120
+    source: str = "none"
+    error: str = ""
 
     @property
     def configured(self) -> bool:
-        if self.provider == "http":
-            return bool(self.base_url and self.api_key)
-        if self.provider == "command":
-            return bool(self.command)
-        return False
+        return self.provider == "http" and not self.error and bool(self.base_url and self.api_key)
 
     def public(self) -> dict[str, str | bool | None]:
+        """给前端看的摘要：永远不含 api_key。"""
         return {
             "configured": self.configured,
             "provider": self.provider,
             "model": (self.model or DEFAULT_MODEL) if self.provider == "http" else None,
+            "source": self.source,
+            "error": self.error,
+            "config_file": config_path().name,
         }
 
 
-def load_config() -> LLMConfig:
-    provider = os.environ.get("MING_LLM_PROVIDER", "").strip().lower()
-    base_url = os.environ.get("MING_LLM_BASE_URL", "").strip().rstrip("/")
-    api_key = os.environ.get("MING_LLM_API_KEY", "").strip()
-    model = os.environ.get("MING_LLM_MODEL", "").strip()
-    command = os.environ.get("MING_LLM_COMMAND", "").strip()
+def _invalid(base_url: str, api_key: str, model: str, timeout: int, source: str, error: str) -> LLMConfig:
+    return LLMConfig("none", base_url, api_key, model, timeout, source, error)
 
-    if provider not in ("http", "command", "none"):
-        if command:
-            provider = "command"
-        elif base_url and api_key:
-            provider = "http"
-        else:
-            provider = "none"
+
+def load_config(path: Path | None = None) -> LLMConfig:
+    values, source, errors = load_env(path)
+
+    provider = values.get("MING_LLM_PROVIDER", "").strip().lower()
+    base_url = values.get("MING_LLM_BASE_URL", "").strip().rstrip("/")
+    api_key = values.get("MING_LLM_API_KEY", "").strip()
+    model = values.get("MING_LLM_MODEL", "").strip()
 
     try:
-        timeout = int(os.environ.get("MING_LLM_TIMEOUT", "120"))
+        timeout = int(values.get("MING_LLM_TIMEOUT", "120"))
     except ValueError:
         timeout = 120
     timeout = max(5, min(timeout, 600))
 
-    return LLMConfig(
-        provider=provider,
-        base_url=base_url,
-        api_key=api_key,
-        model=model,
-        command=command,
-        timeout=timeout,
-    )
+    if errors:
+        return _invalid(base_url, api_key, model, timeout, source, errors[0])
+
+    if provider == "command":
+        return _invalid(
+            base_url,
+            api_key,
+            model,
+            timeout,
+            source,
+            "command 后端已移除：把 config.env 的 MING_LLM_PROVIDER 改为 http",
+        )
+    if provider not in ("", "http", "none"):
+        return _invalid(base_url, api_key, model, timeout, source, f"不支持的 MING_LLM_PROVIDER：{provider[:32]}")
+    if provider == "none":
+        return _invalid(base_url, api_key, model, timeout, source, "")
+
+    if not provider:
+        if not (base_url and api_key):
+            return _invalid(base_url, api_key, model, timeout, source, "")
+        provider = "http"
+
+    if not base_url:
+        return _invalid(base_url, api_key, model, timeout, source, "config.env 缺少 MING_LLM_BASE_URL")
+    if not base_url.startswith(("http://", "https://")):
+        return _invalid(base_url, api_key, model, timeout, source, "MING_LLM_BASE_URL 必须以 http:// 或 https:// 开头")
+    if not api_key:
+        return _invalid(base_url, api_key, model, timeout, source, "config.env 缺少 MING_LLM_API_KEY")
+    if any(marker in api_key for marker in _PLACEHOLDERS):
+        return _invalid(base_url, api_key, model, timeout, source, "MING_LLM_API_KEY 仍是占位符，请填真实 key")
+
+    return LLMConfig("http", base_url, api_key, model, timeout, source, "")
 
 
 def _http_generate(prompt: str, config: LLMConfig) -> str:
     if not config.base_url or not config.api_key:
-        raise LLMError("LLM 配置不完整：需要 MING_LLM_BASE_URL 与 MING_LLM_API_KEY")
+        raise LLMError("解读模型配置不完整：检查 config.env 的 MING_LLM_BASE_URL 与 MING_LLM_API_KEY")
     url = config.base_url
     if not url.endswith("/chat/completions"):
         url += "/chat/completions"
@@ -114,11 +137,12 @@ def _http_generate(prompt: str, config: LLMConfig) -> str:
             raw = response.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:800]
-        raise LLMError(f"模型接口返回 HTTP {exc.code}：{detail}") from exc
+        hint = "（检查 config.env 的 KEY 与模型名）" if exc.code in (401, 403, 404) else ""
+        raise LLMError(f"模型接口返回 HTTP {exc.code}{hint}：{detail}") from exc
     except urllib.error.URLError as exc:
         raise LLMError(f"连接模型接口失败：{exc.reason}") from exc
     except TimeoutError as exc:
-        raise LLMError("模型接口超时") from exc
+        raise LLMError("模型接口超时：可调大 config.env 的 MING_LLM_TIMEOUT") from exc
 
     try:
         data = json.loads(raw)
@@ -136,44 +160,14 @@ def _http_generate(prompt: str, config: LLMConfig) -> str:
     return str(text).strip()
 
 
-def _command_generate(prompt: str, config: LLMConfig) -> str:
-    if not config.command:
-        raise LLMError("LLM 配置不完整：command 模式需要 MING_LLM_COMMAND")
-    try:
-        args = shlex.split(config.command)
-    except ValueError as exc:
-        raise LLMError(f"MING_LLM_COMMAND 解析失败：{exc}") from exc
-    if not args:
-        raise LLMError("MING_LLM_COMMAND 为空")
-    try:
-        proc = subprocess.run(
-            args,
-            input=prompt,
-            capture_output=True,
-            text=True,
-            timeout=config.timeout,
-        )
-    except FileNotFoundError as exc:
-        raise LLMError(f"找不到命令：{args[0]}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise LLMError("本地模型命令超时") from exc
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip()[-800:]
-        raise LLMError(f"本地模型命令失败（exit {proc.returncode}）：{detail}")
-    text = (proc.stdout or "").strip()
-    if not text:
-        raise LLMError("本地模型命令没有输出")
-    return text
-
-
 def generate(prompt: str, config: LLMConfig | None = None) -> str:
     config = config or load_config()
     if not prompt or not prompt.strip():
         raise LLMError("提示词为空")
     if len(prompt) > MAX_PROMPT_CHARS:
         raise LLMError("提示词过长")
+    if config.error:
+        raise LLMError(config.error)
     if config.provider == "http":
         return _http_generate(prompt, config)
-    if config.provider == "command":
-        return _command_generate(prompt, config)
-    raise LLMError("未配置 LLM：请设置 MING_LLM_PROVIDER 或 MING_LLM_COMMAND")
+    raise LLMError("未配置解读模型：在项目根目录创建 config.env（可复制 config.example.env），填入 MING_LLM_API_KEY")

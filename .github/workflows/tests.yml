@@ -21,7 +21,13 @@ jobs:
       - name: Pipeline and API tests
         run: python -m pytest pipeline/tests app/tests -q
       - name: Byte-compile
-        run: python -m py_compile pipeline/*.py app/*.py
+        run: python -m py_compile pipeline/*.py app/*.py scripts/*.py
+      - name: Shell syntax
+        run: |
+          bash -n dev.sh
+          bash -n configure
+          bash -n deploy/smoke.sh
+          bash -n deploy/bootstrap.sh
 
   web:
     runs-on: ubuntu-latest
@@ -31,4 +37,6 @@ jobs:
         with:
           node-version: "22"
       - name: Check frontend syntax
-        run: node --check app/static/app.js
+        run: |
+          node --check app/static/app.js
+          find app/static/js -name '*.js' -exec node --check {} \;

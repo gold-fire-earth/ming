@@ -78,9 +78,11 @@ ming/
 ├── .tmp/                # 零散样例输入输出（已 gitignore）
 ├── pipeline/            # 本地闭环：引擎调用 + 报告 / 提示词生成 + 测试
 ├── cases/               # 案例（case.json / outputs / report.md / prompt.md）
-├── app/                 # 可视化界面：FastAPI + 静态前端
+├── app/                 # 可视化界面：FastAPI + 静态前端（tokens/app/arts 三份 CSS + js/arts 七个渲染器）
+├── configure            # 解读模型配置向导（写 config.env）
+├── config.example.env   # 解读模型配置模板；复制为 config.env（已 gitignore）
 ├── deploy/              # systemd / Caddy / nginx / bootstrap
-├── docs/                # 部署交接文档 + 界面截图
+├── docs/                # 设计规范、验收清单、部署交接、截图
 ├── requirements.txt     # 运行时依赖（6 个包，含 liuyao-chart）
 ├── requirements-dev.txt # 开发 / 上游测试依赖
 └── <六个仓库>/           # 平铺，不改上游结构（仅改过 tarot 的路径引用）
@@ -98,53 +100,83 @@ ming/
 - `pipeline/prompt.py`：把盘面压成只含事实的 JSON，套上边界与输出结构，生成可粘贴给任意 LLM 的解读提示词；不预置吉凶结论。
 - `pipeline/run_case.py`：案例闭环入口；`interpretation.md` 存在时自动拼进「综合解读」，每个引擎的原始输出单独落盘。
 - `pipeline/tests/`：案例校验、四柱交叉校验、六爻可复现、抽牌可复现、生肖矩阵、提示词边界、报告结构，15 个用例。
-- `app/tests/`：健康检查、demo 路径、路径穿越、起盘字段、校验、时区、LLM 适配（HTTP/CLI mock），18 个用例。
+- `app/tests/`：健康检查、demo 路径、路径穿越、起盘字段、校验、时区、LLM 配置（config.env 解析 / 环境变量覆盖 / 占位符 / HTTP mock），27 个用例。
 
 现有案例：`demo-001`（八字/紫微/奇门/六爻/塔罗）、`demo-002`（七术全开：再加虚构对象与住宅，生肖三合 + 双星到向）、`me-001`（本人正式案例：八字 + 紫微 + 六爻）。
 
 口径优先级：脚本输出 > 模型解读。报告里每一节都能追到 `outputs/*.json`。
 
-### 可视化界面（WIP）
+### 可视化界面
 
-`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、六爻、塔罗、飞星与姻缘；报告 tab 用安全 Markdown 渲染（先转义再拼结构）；「解读」tab 默认收起长提示词，可复制/下载，也可调用已配置的 LLM 生成解读；支持深浅色（跟随系统，`?theme=dark` 可强制）、报告复制、案例 JSON 下载；390px 移动端用 CDP 实测 `scrollWidth=390`，无横向溢出。
+`app/` 是 FastAPI + 原生前端（无构建、无框架、无 CDN）。视觉方向是「**观星台 → 档案**」：门页是夜里的观测仪器，进入后是白天的盘面档案。完整规范见 [docs/DESIGN.md](docs/DESIGN.md)，验收清单见 [docs/ui-review.md](docs/ui-review.md)。
+
+![门页 v2](docs/screenshots/v2/gate-desktop.png)
+
+- **设计令牌**：`app/static/tokens.css`（宣纸日 / 墨夜两套）+ `app.css`（布局与组件）+ `arts.css`（七术图形）。
+- **门页 v2**：满版宋体大标题 + 右侧被裁切的二十八宿观测盘（十二支方位、150 颗左右的星、细弧），没有萤火/流星/竖排口号；标题不再用毛笔楷体，WenKai 只保留给品牌印章「命」。文案是「把盘排清，再谈吉凶」。
+- **入场**：指针光斑、点击点亮、三层光环、星野提亮后切页；深链 `?demo=` / `?tab=` 跳过门页，`?enter=1` 重看入场；prefers-reduced-motion 直落。
+- **环境音**：右上角喇叭开关（默认关，localStorage 记忆），WebAudio 现场合成，无音频文件。
+- **起盘仪式**：布盘 → 定局 → 观象 → 起运四步，最少 1.1 秒再落盘。
+- **流派选择**：默认全不选；「常用五术 / 全选 / 清空」，选择记在 localStorage。
+- **七术图形**：八字四柱竖向盘 + 五行双环 + 大运轴；紫微 4×4 十二宫，点宫切换三方四正；奇门洛书九宫四层；飞星山向运三数盘；六爻本卦/变卦线绘（动爻朱砂、世应、六神六亲纳甲对齐）；塔罗自绘牌框；姻缘双生肖印 + 关系线。每张图配可见 `<details>` 数据表兜底。
+- **前端结构**：`app/static/app.js` 只管状态/表单/tab/解读/下载；渲染器在 `app/static/js/arts/*.js`，签名统一为 `render(data) -> HTMLElement`。
+- 深浅色、报告复制、案例 JSON 下载、tab 方向键；390px CDP 实测 `scrollWidth=390`，无横向溢出。
 
 ```bash
-./.venv/bin/python -m uvicorn app.main:app --port 8765
-# 打开 http://127.0.0.1:8765
+# 方式一：仓库自带的启动脚本（会读 config.env、带 --reload）
+cd ~/code/mine/ming
+./dev.sh                        # http://127.0.0.1:8765
+PORT=8080 ./dev.sh              # 换端口
+
+# 方式二：直接用仓库里的虚拟环境（等价写法）
+cd ~/code/mine/ming
+./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
+
+# 方式三：走模块入口（刚加的）
+cd ~/code/mine/ming
+./.venv/bin/python -m app.main --port 8080
+```
+
+> 别用 `python3 app/main.py`：系统 python 没有 fastapi，而且这个文件用了包内相对导入，
+> 直接当脚本跑会报 `attempted relative import`。必须从项目根目录、用 `.venv` 里的解释器启动。
+
+```bash
 # 演示：/?demo=1（八字/紫微/奇门/六爻/塔罗）  /?demo=2（再加飞星与姻缘）
 # 深链：&tab=liuyao / &tab=yinyuan / &tab=feixing / &tab=prompt / &tab=report
 ```
 
 ### 解读 LLM（可选）
 
-不配置时「解读」tab 只给提示词（默认收起）；配置后多一个「生成解读」。两种后端：
+不配置时「解读」tab 只给提示词；配置后多一个「生成解读」。只有一种后端：OpenAI 兼容的 `/chat/completions`（DeepSeek 等）。
 
-    # A. OpenAI 兼容 HTTP（DeepSeek 等）
+先跑一次配置向导（推荐）：
+
+    ./configure
+
+它会隐藏输入 DeepSeek key、发一个 8 token 的测试请求、把结果以 600 权限写进 `config.env`；`./configure --show` 只查看打码后的当前配置。
+
+也可以手工编辑项目根目录的 `config.env`：
+
+    cp config.example.env config.env
+    # 编辑 config.env：
     MING_LLM_PROVIDER=http
     MING_LLM_BASE_URL=https://api.deepseek.com
-    MING_LLM_API_KEY=sk-...
+    MING_LLM_API_KEY=sk-你的key
     MING_LLM_MODEL=deepseek-chat
+    MING_LLM_TIMEOUT=120
 
-    # B. 本地 CLI：提示词从 stdin 进，stdout 出（opencode / dsh 的包装脚本）
-    MING_LLM_PROVIDER=command
-    MING_LLM_COMMAND=/opt/ming/deploy/opencode-llm.sh
-
-本地测试：
-
-    cp deploy/env.example .env    # 填 MING_LLM_*
-    ./dev.sh                      # 读取 .env，带 --reload
-    # 8765 被占用时：PORT=8766 ./dev.sh
-
-生成结果会显示在「解读」tab，并替换「报告」视图里的「尚未生成解读」占位；这是浏览器端的合并，不会写回 report.md。
-
-Key 只放服务端环境变量，不要进前端。详细部署见 [docs/deploy.md](docs/deploy.md) 第 7 节。
+- `config.env` 已在 `.gitignore`，不会被提交；`config.example.env` 是模板。
+- `app/settings.py` 每次请求重读该文件，**改完不用重启**；进程环境变量优先级更高。
+- 未配置、key 仍是占位符、`base_url` 不合法时，`/api/health` 的 `llm.error` 会给出具体原因，前端也会照原样显示。
+- 生成结果只替换「报告」视图里的占位，不写回 `report.md`。
+- 详细部署见 [docs/deploy.md](docs/deploy.md) 第 7 节。
 
 ## 七、部署（交给云服务器 agent）
 
 上线交接看 [docs/deploy.md](docs/deploy.md)，里面有 rsync 上传、systemd、Caddy/Nginx、验收清单、回滚与安全建议。
 
 - 运行时依赖只有 [requirements.txt](requirements.txt) 的 6 个包；开发测试用 [requirements-dev.txt](requirements-dev.txt)。
-- 交付物：[deploy/ming.service](deploy/ming.service)、[deploy/Caddyfile](deploy/Caddyfile)、[deploy/nginx.conf](deploy/nginx.conf)、[deploy/bootstrap.sh](deploy/bootstrap.sh)、[deploy/env.example](deploy/env.example)、[deploy/opencode-llm.sh](deploy/opencode-llm.sh)。
+- 交付物：[deploy/ming.service](deploy/ming.service)、[deploy/Caddyfile](deploy/Caddyfile)、[deploy/nginx.conf](deploy/nginx.conf)、[deploy/bootstrap.sh](deploy/bootstrap.sh)、`config.example.env`、`./configure`。
 - 生产只监听 `127.0.0.1:8765`，由 Caddy/Nginx 终止 TLS；不要直接暴露 8765。
 - 部署后跑 `bash deploy/smoke.sh`；CI 配置在 `.github/workflows/tests.yml`（pipeline + app + 前端语法）。
 
