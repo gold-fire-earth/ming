@@ -1,0 +1,2 @@
+# Runtime context is loaded directly, never copied into test prompts.
+prompt_loader: file://../../scripts/persona_prompt.py:create_prompt

@@ -1,0 +1,501 @@
+name: Validate & Test
+
+on:
+  push:
+    # 只在 main 上跑 push 校验。同仓 PR 原本会同时触发 push 与 pull_request
+    # 两套,除了白跑一遍,还有更要命的一面:PR 有冲突时 GitHub 构建不出
+    # `refs/pull/N/merge`,整类 pull_request workflow 静默不触发 —— 而分支
+    # push 跑出的绿灯会把这件事盖住,`gh pr checks` 照样显示通过(2026-09-07
+    # 实际发生过,security-scan.yml 一次都没跑)。去掉分支 push 后,那种情况
+    # 下检查是**空的**而不是绿的,分支保护会拦住,缺席看得见。
+    branches:
+      - main
+    paths:
+      - 'prebuilt/**'
+      - 'scripts/**'
+      - 'prompts/**'
+      - 'tools/**'
+      - 'bin/**'
+      - 'tests/**'
+      - 'hooks/**'
+      - 'desktop/**'
+      - 'package.json'
+      - 'skill-catalog.json'
+      - 'SKILL.md'
+      - 'references/**'
+      - 'ETHICS.md'
+      - 'requirements.txt'
+      # The eval pins gate a job that carries a live API key; a push touching
+      # only them must not skip validation.
+      - 'requirements-eval.txt'
+      - 'README.md'
+      - 'README_EN.md'
+      - 'CONTRIBUTING.md'
+      - 'CHANGELOG.md'
+      # docs/ is load-bearing since the README slim-down: tests/cli.test.mjs
+      # asserts the npm install contract against docs/install*.md, so a change
+      # there must run CI like a change to the README used to.
+      - 'docs/**'
+      - 'masters/**'
+      - '.claude-plugin/**'
+      - '.cursor-plugin/**'
+      - 'gemini-extension.json'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/workflows/validate-and-test.yml'
+  # No paths: filter on pull_request — the "Validate" and "Fidelity smoke"
+  # jobs are branch-protection-required checks, so they must run on EVERY
+  # PR. A paths filter would skip them on docs/config-only PRs, leaving the
+  # required checks permanently pending and the PR unmergeable without an
+  # admin override. The validate job is pure structural validation (~9s, no
+  # API calls); running it on every PR is cheap.
+  pull_request:
+  # Manual only. A weekly cron used to start the full fidelity sweep, but the
+  # repo has no ANTHROPIC_API_KEY, so every Monday it logged
+  # `skipped: no_api_key` and went green having graded nothing. A paid sweep is
+  # now something a person starts on purpose, and it fails without the key.
+  workflow_dispatch:
+
+# Least privilege: this workflow only reads the repo and runs tests. No job
+# needs to write contents, issues, or PRs. Pinning it here (rather than relying
+# on the repo default) keeps the GITHUB_TOKEN read-only even if the org default
+# is later widened.
+permissions:
+  contents: read
+
+# Superseded runs are cancelled: pushing three commits to a PR used to start
+# three full matrices and let all three finish.
+#
+# Keyed on `github.head_ref || github.ref`, not `github.ref` alone. For a PR,
+# the `push` and `pull_request` events carry different refs
+# (`refs/heads/<branch>` vs `refs/pull/N/merge`) and so landed in different
+# groups — two concurrent runs of the same workflow on the same commit, which
+# is half of what this was meant to stop. `head_ref` is set only on
+# pull_request events and names the source branch, so both now share a group.
+#
+# `cancel-in-progress: false` on main does NOT mean main runs independently —
+# it means they QUEUE, and GitHub cancels a *pending* run when a newer one
+# queues behind it. A merge landing while a 60-minute manual sweep holds the
+# group could therefore still be dropped. main is given its own per-run group
+# instead, so merges never contend at all.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{
+      github.ref == 'refs/heads/main' && github.run_id
+      || github.head_ref || github.ref
+    }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  validate:
+    name: Validate SKILL.md & fidelity structure
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Lint GitHub Actions workflows
+        # `printf … | sha256sum --check -` — the checking stage is last, so its
+        # failure already propagates; pipefail makes the earlier stage count too.
+        shell: bash
+        env:
+          ACTIONLINT_VERSION: '1.7.12'
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          ACTIONLINT_DIR="$(mktemp -d)"
+          ACTIONLINT_ARCHIVE="$ACTIONLINT_DIR/actionlint.tar.gz"
+          curl --fail --silent --show-error --location \
+            --output "$ACTIONLINT_ARCHIVE" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          printf '%s  %s\n' "$ACTIONLINT_SHA256" "$ACTIONLINT_ARCHIVE" | sha256sum --check -
+          tar -xzf "$ACTIONLINT_ARCHIVE" -C "$ACTIONLINT_DIR" actionlint
+          "$ACTIONLINT_DIR/actionlint" -color
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-eval.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        # -r requirements.txt, not a hardcoded list — otherwise dependabot
+        # bumps to the version bounds never reach CI. requirements-eval.txt is
+        # here only for the keyless eval-SDK smoke; pytest comes from
+        # requirements-dev.txt.
+        run: pip install -r requirements.txt -r requirements-eval.txt -r requirements-dev.txt
+
+      # Every gate below comes from the one list in scripts/run-gates.py; each
+      # step runs one group of it. `npm test` is a bare run of the same list, so
+      # the two can no longer drift apart (they did: validate-promptfoo-configs
+      # ran only locally, the hook tests only here). check-gate-liveness.py fails
+      # if a registered gate is selected by no PR workflow, or an entry script is
+      # neither registered nor declared exempt. `--list` prints the registry.
+
+      # The grading path never runs here — no key — so an anthropic/openai bump
+      # used to arrive green having exercised nothing. check-eval-sdk-surface.py
+      # reads signatures; smoke-eval-sdk.py sends a real request through
+      # test-fidelity.py to a local server and checks the reply is parsed,
+      # graded and audited. No key, no network, no cost. Its `--break` self-test
+      # makes the server drop the answer text and is registered as must-fail: a
+      # smoke that cannot go red is a green tick, not a check.
+      - name: Eval SDK smoke (keyless, local server)
+        run: python scripts/run-gates.py --only eval-sdk
+
+      # SKILL.md frontmatter, fidelity / persona schemas, citation contracts and
+      # references, quote attribution, section pointers, fixture terms,
+      # adjudications, routing, promptfoo configs, manifest versions — and gate
+      # liveness, which asserts every gate examined a non-empty set.
+      - name: Content gates (validators + gate liveness)
+        run: python scripts/run-gates.py --only content
+
+      - name: Hook tests (session-start sanitization, run-hook via bash + POSIX sh)
+        run: python scripts/run-gates.py --only hooks
+
+      - name: Run Python tests
+        run: python scripts/run-gates.py --only python-tests
+
+      - name: Dry-run fidelity tests
+        run: python scripts/run-gates.py --only dry-run
+
+      - name: Run CLI tests
+        run: python scripts/run-gates.py --only cli-tests
+
+  python-compat:
+    name: Generator compatibility (Python 3.9)
+    # Pinned, not ubuntu-latest. ubuntu-latest becomes Ubuntu 26.04 on
+    # 2026-10-19, and actions/python-versions publishes no 3.9 build for it
+    # (3.9.25: 22.04 and 24.04 only; 3.10 and 3.11 have 26.04 builds). On
+    # ubuntu-latest this job would fail at setup-python, and it is a required
+    # check, so no PR could merge. When 24.04 runners retire, the choice is to
+    # drop 3.9 from README's "Python 3.9+" or test it another way — not to
+    # let this job float.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.9"
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-eval.txt
+            requirements-dev.txt
+
+      - name: Install generator dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run Python 3.9 generator smoke
+        run: |
+          python -m compileall -q tools scripts
+          python scripts/run-gates.py --list
+          python tools/check_deps.py
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+          python tools/sutra_collector.py \
+            --offline-smoke --name "Offline Demo" --tradition "南传" \
+            --output "$TMP_DIR/collected.json"
+          python tools/verify_sources.py --check-links "$TMP_DIR/collected.json"
+          python tools/master_builder.py \
+            --offline-smoke --output "$TMP_DIR/masters" \
+            > "$TMP_DIR/builder.json"
+          PERSONA_DIR=$(python -c \
+            'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["teacher_dir"])' \
+            "$TMP_DIR/builder.json")
+          python tools/verify_sources.py --final-check "$PERSONA_DIR"
+
+  # bin/cli.mjs is the one piece of code every npx user executes, and its
+  # path handling broke silently on Windows before this fix (URL.pathname
+  # gives "/C:/…"). This job is the regression net: the same node:test suite,
+  # on a native Windows runner with a CRLF-defaulting git.
+  cli-windows:
+    name: CLI tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-eval.txt
+            requirements-dev.txt
+
+      - name: Install generator dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run CLI tests
+        run: python scripts/run-gates.py --only cli-tests
+
+      # The Unix job runs the same wrapper through bash and sh; only here can
+      # the cmd.exe half execute at all. `shell: bash` puts Git bash first on
+      # PATH, which is the bash run-gates.py resolves (it never lets Windows
+      # fall back to System32's WSL launcher).
+      - name: Test run-hook wrapper exit codes (cmd.exe)
+        shell: bash
+        run: python scripts/run-gates.py --only hooks-cmd
+
+  desktop-rust:
+    name: Desktop Rust tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install native GUI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev
+
+      - name: Cache cargo registry and target dir
+        # 408 crates behind eframe/egui, rebuilt from scratch on every run.
+        # Keyed on Cargo.lock so a dependency bump invalidates it and nothing
+        # else does; the OS is in the key because a target dir is not portable.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/target
+          # `-cargo-deps-`, not a bare `-cargo-`. actions/cache resolves a
+          # restore-key by PREFIX, so `${{ runner.os }}-cargo-` would also match
+          # security-scan.yml's cargo-audit binary cache — one file, no
+          # registry, no target dir. On the first Cargo.lock change (the weekly
+          # Dependabot cargo PR) this job would miss its exact key, restore
+          # that instead, and rebuild all 408 crates while logging a cache hit.
+          key: ${{ runner.os }}-cargo-deps-${{ hashFiles('desktop/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-deps-
+
+      - name: Show Rust toolchain
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: Check desktop formatting
+        run: cargo fmt --manifest-path desktop/Cargo.toml -- --check
+
+      - name: Lint desktop app
+        run: cargo clippy --locked --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
+
+      - name: Test desktop app
+        run: cargo test --locked --manifest-path desktop/Cargo.toml
+
+      - name: Build desktop app
+        run: cargo build --locked --manifest-path desktop/Cargo.toml
+
+      # release-desktop.yml compiles Windows and macOS only once a release is
+      # published, so until then nothing does — v0.12.0 failed to build for
+      # Windows with every check green and shipped no desktop binaries. A
+      # type-check needs neither the MSVC linker nor the Xcode SDK, and catches
+      # compile errors on both. It does not catch link errors; the release
+      # workflow's manual dispatch is the check for those.
+      - name: Type-check the other release targets
+        run: |
+          rustup target add x86_64-pc-windows-msvc aarch64-apple-darwin
+          cargo check --locked --manifest-path desktop/Cargo.toml --target x86_64-pc-windows-msvc
+          cargo check --locked --manifest-path desktop/Cargo.toml --target aarch64-apple-darwin
+
+  fidelity-smoke:
+    name: Fidelity smoke (1 master × 1 fixture)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: validate
+    # Cost cap: one basic-difficulty question per PR, Sonnet 4.6 pricing
+    # with ~10k-token system prompt → under $0.05/PR. Forks have no secret
+    # access — treat missing secret as advisory pass so external PRs can land.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-eval.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        # requirements-dev.txt for pytest: check-gate-liveness.py, run on any
+        # graded report, collects the test suite.
+        run: pip install -r requirements.txt -r requirements-eval.txt -r requirements-dev.txt
+
+      - name: Pick smoke target
+        id: pick
+        # Both fallible commands here are already checked with `if ! VAR=$(…)`, so this
+        # is hardening rather than a fix — but it keeps one rule for the whole repo:
+        # a step that pipes sets `shell: bash`, because the implicit default omits
+        # pipefail and hides a failure in every stage but the last.
+        shell: bash
+        run: |
+          # If the PR touches a specific prebuilt master, smoke-test that one.
+          # The selector ignores meta-skills and incomplete directories, then
+          # rotates over every discovered persona for any invalid changed target.
+          BASE="${{ github.base_ref || 'main' }}"
+          if ! DIFF_OUTPUT=$(git diff --name-only "origin/${BASE}...HEAD"); then
+            echo "::error::git diff failed while selecting the fidelity smoke target."
+            exit 1
+          fi
+          mapfile -t CHANGED_CANDIDATES < <(
+            printf '%s\n' "$DIFF_OUTPUT" \
+              | sed -nE 's#^prebuilt/([^/]+)/.*#\1#p' \
+              | awk '!seen[$0]++'
+          )
+          SELECTOR_ARGS=()
+          for CANDIDATE in "${CHANGED_CANDIDATES[@]}"; do
+            SELECTOR_ARGS+=(--changed "$CANDIDATE")
+          done
+          if ! CHANGED=$(python scripts/select-fidelity-smoke.py \
+            --prebuilt prebuilt \
+            --day-of-year "$(date +%j)" \
+            "${SELECTOR_ARGS[@]}"); then
+            echo "::error::Fidelity smoke target selection failed."
+            exit 1
+          fi
+          echo "master=$CHANGED" >> "$GITHUB_OUTPUT"
+          echo "Smoke target: $CHANGED"
+
+      - name: Run fidelity smoke
+        # SMOKE_MASTER is passed through the env, NOT interpolated as
+        # ${{ }} directly inside run: — steps.pick.outputs.master derives from
+        # PR-controlled filenames (grep 'prebuilt/\K[^/]+' can capture shell
+        # metacharacters), and ${{ }} expansion happens before the shell runs,
+        # so inlining it is a script-injection sink. Through env it is plain
+        # data the shell never re-evaluates.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SMOKE_MASTER: ${{ steps.pick.outputs.master }}
+          # The switch that turns this from advisory into a real gate. Project
+          # policy (CONTRIBUTING.md §2) is that CI does not pay for LLM-judge
+          # grading, so the secret is deliberately unset and this check passes
+          # in ~10s having graded nothing. That is a decision, not an accident
+          # — but it is a decision a green *required* tick cannot show you.
+          # Set repo variable FIDELITY_GRADING_REQUIRED=true alongside the
+          # secret and a missing key becomes a hard failure instead.
+          FIDELITY_GRADING_REQUIRED: ${{ vars.FIDELITY_GRADING_REQUIRED }}
+        run: |
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            if [ "${FIDELITY_GRADING_REQUIRED:-}" = "true" ]; then
+              echo "::error::FIDELITY_GRADING_REQUIRED=true but ANTHROPIC_API_KEY is unset — this gate must not pass without grading."
+              exit 1
+            fi
+            echo "::warning::ANTHROPIC_API_KEY not configured — smoke is advisory on this run (expected on forks)."
+            echo '{"skipped": true, "reason": "no_api_key"}' > fidelity-smoke.json
+            {
+              echo "### Fidelity grading skipped — this green tick graded nothing"
+              echo
+              echo "ANTHROPIC_API_KEY is not configured; deterministic validation ran, but **no model response was graded**."
+              echo "See \`ADVISORY_GATES\` in \`scripts/check-gate-liveness.py\` for what this check does and does not cover."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # The exit code is captured rather than allowed to abort the step.
+          # `results_failed()` already exits 1 on any FAIL / api_error /
+          # truncated, and this `run:` is `bash -e`, so a plain sequence put the
+          # liveness check after a line that had already killed the step — the
+          # fix for "a check that never ran" was itself a line that never ran.
+          # The check is most valuable exactly when the sweep failed: it
+          # separates "graded, and something failed" from "graded nothing".
+          set +e
+          python scripts/test-fidelity.py \
+            --master "$SMOKE_MASTER" \
+            --max-tests 1 \
+            --json > fidelity-smoke.json
+          FIDELITY_EXIT=$?
+          set -e
+          python scripts/check-gate-liveness.py --fidelity-report fidelity-smoke.json
+          # Prints only. The verdict is already in $FIDELITY_EXIT, via
+          # results_failed(), and re-deriving it here would be a second
+          # definition of "did this pass" that can drift from the first.
+          python - <<'PY'
+          import json
+          with open("fidelity-smoke.json") as f:
+              data = json.load(f)
+          # --master returns a single-element list
+          r = data[0] if isinstance(data, list) else data
+          failed = r.get("failed", 0)
+          total = r.get("total", 0)
+          print(f"Fidelity smoke: {total - failed}/{total} passed for {r.get('master', '?')}")
+          PY
+          exit "$FIDELITY_EXIT"
+
+      - name: Upload smoke results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: fidelity-smoke-${{ github.run_id }}
+          path: fidelity-smoke.json
+          if-no-files-found: ignore
+
+  fidelity-full:
+    name: Fidelity tests — full suite (manual)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Not a required check, so the name can say what it is. Only a person
+    # starts this run, and nobody dispatches a paid sweep to watch it skip.
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-eval.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        # requirements-dev.txt for pytest: check-gate-liveness.py, run on any
+        # graded report, collects the test suite.
+        run: pip install -r requirements.txt -r requirements-eval.txt -r requirements-dev.txt
+
+      - name: Run fidelity tests
+        # No advisory branch: this job runs only when someone dispatches it, so
+        # a missing key is a misconfiguration, not a fork. The weekly cron that
+        # used to log `skipped: no_api_key` and go green has been removed.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "::error::ANTHROPIC_API_KEY is not configured — a manually dispatched full sweep must grade, not skip. Add the secret (and budget the run) first."
+            exit 1
+          fi
+          set +e
+          python scripts/test-fidelity.py --all --json > fidelity-results.json
+          FIDELITY_EXIT=$?
+          set -e
+          python scripts/check-gate-liveness.py --fidelity-report fidelity-results.json
+          exit "$FIDELITY_EXIT"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: fidelity-results
+          path: fidelity-results.json
+          if-no-files-found: ignore

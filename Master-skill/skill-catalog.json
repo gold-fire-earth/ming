@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "name": "master-nagarjuna",
+      "kind": "persona",
+      "source": "prebuilt/master-nagarjuna",
+      "install_dir": "master-nagarjuna",
+      "aliases": [
+        "nagarjuna",
+        "master-nagarjuna"
+      ]
+    },
+    {
+      "name": "master-xuanzang",
+      "kind": "persona",
+      "source": "prebuilt/master-xuanzang",
+      "install_dir": "master-xuanzang",
+      "aliases": [
+        "xuanzang",
+        "master-xuanzang"
+      ]
+    },
+    {
+      "name": "master-kumarajiva",
+      "kind": "persona",
+      "source": "prebuilt/master-kumarajiva",
+      "install_dir": "master-kumarajiva",
+      "aliases": [
+        "kumarajiva",
+        "master-kumarajiva"
+      ]
+    },
+    {
+      "name": "master-huineng",
+      "kind": "persona",
+      "source": "prebuilt/master-huineng",
+      "install_dir": "master-huineng",
+      "aliases": [
+        "huineng",
+        "master-huineng"
+      ]
+    },
+    {
+      "name": "master-zhiyi",
+      "kind": "persona",
+      "source": "prebuilt/master-zhiyi",
+      "install_dir": "master-zhiyi",
+      "aliases": [
+        "zhiyi",
+        "master-zhiyi"
+      ]
+    },
+    {
+      "name": "master-daoxuan",
+      "kind": "persona",
+      "source": "prebuilt/master-daoxuan",
+      "install_dir": "master-daoxuan",
+      "aliases": [
+        "daoxuan",
+        "master-daoxuan"
+      ]
+    },
+    {
+      "name": "master-fazang",
+      "kind": "persona",
+      "source": "prebuilt/master-fazang",
+      "install_dir": "master-fazang",
+      "aliases": [
+        "fazang",
+        "master-fazang"
+      ]
+    },
+    {
+      "name": "master-yinguang",
+      "kind": "persona",
+      "source": "prebuilt/master-yinguang",
+      "install_dir": "master-yinguang",
+      "aliases": [
+        "yinguang",
+        "master-yinguang"
+      ]
+    },
+    {
+      "name": "master-ouyi",
+      "kind": "persona",
+      "source": "prebuilt/master-ouyi",
+      "install_dir": "master-ouyi",
+      "aliases": [
+        "ouyi",
+        "master-ouyi"
+      ]
+    },
+    {
+      "name": "master-xuyun",
+      "kind": "persona",
+      "source": "prebuilt/master-xuyun",
+      "install_dir": "master-xuyun",
+      "aliases": [
+        "xuyun",
+        "master-xuyun"
+      ]
+    },
+    {
+      "name": "master-atisha",
+      "kind": "persona",
+      "source": "prebuilt/master-atisha",
+      "install_dir": "master-atisha",
+      "aliases": [
+        "atisha",
+        "master-atisha"
+      ]
+    },
+    {
+      "name": "master-tsongkhapa",
+      "kind": "persona",
+      "source": "prebuilt/master-tsongkhapa",
+      "install_dir": "master-tsongkhapa",
+      "aliases": [
+        "tsongkhapa",
+        "master-tsongkhapa"
+      ]
+    },
+    {
+      "name": "master-milarepa",
+      "kind": "persona",
+      "source": "prebuilt/master-milarepa",
+      "install_dir": "master-milarepa",
+      "aliases": [
+        "milarepa",
+        "master-milarepa"
+      ]
+    },
+    {
+      "name": "master-buddhaghosa",
+      "kind": "persona",
+      "source": "prebuilt/master-buddhaghosa",
+      "install_dir": "master-buddhaghosa",
+      "aliases": [
+        "buddhaghosa",
+        "master-buddhaghosa"
+      ]
+    },
+    {
+      "name": "master-mahasi-sayadaw",
+      "kind": "persona",
+      "source": "prebuilt/master-mahasi-sayadaw",
+      "install_dir": "master-mahasi-sayadaw",
+      "aliases": [
+        "mahasi-sayadaw",
+        "master-mahasi-sayadaw"
+      ]
+    },
+    {
+      "name": "master-ajahn-chah",
+      "kind": "persona",
+      "source": "prebuilt/master-ajahn-chah",
+      "install_dir": "master-ajahn-chah",
+      "aliases": [
+        "ajahn-chah",
+        "master-ajahn-chah"
+      ]
+    },
+    {
+      "name": "compare-masters",
+      "kind": "teaching-mode",
+      "summary": "多祖师并列对比：同一问题，汉藏南传各给一段 / side-by-side answers from several masters",
+      "requires": "all-personas",
+      "source": "prebuilt/compare-masters",
+      "install_dir": "compare-masters",
+      "aliases": [
+        "compare-masters"
+      ]
+    },
+    {
+      "name": "master-debate",
+      "kind": "teaching-mode",
+      "summary": "祖师对辩：默认 4 轮（部分配对 5 轮）立论→反驳→回应→综合 / multi-round dialectic",
+      "requires": "all-personas",
+      "source": "prebuilt/master-debate",
+      "install_dir": "master-debate",
+      "aliases": [
+        "master-debate"
+      ]
+    },
+    {
+      "name": "master-curriculum",
+      "kind": "teaching-mode",
+      "summary": "学修路径：按传统与程度给分阶段书单 / staged study path within a tradition",
+      "requires": "all-personas",
+      "source": "prebuilt/master-curriculum",
+      "install_dir": "master-curriculum",
+      "aliases": [
+        "master-curriculum"
+      ]
+    },
+    {
+      "name": "master-help",
+      "kind": "teaching-mode",
+      "summary": "不知道该问谁？只做导航，指给你一位祖师或一个模式 / who should I ask?",
+      "source": "prebuilt/master-help",
+      "install_dir": "master-help",
+      "aliases": [
+        "help",
+        "master-help"
+      ]
+    },
+    {
+      "name": "create-master",
+      "kind": "generator",
+      "summary": "用 FoJin 文献生成新的祖师角色（需 Python 3.9+）/ generate a new master persona",
+      "source": ".",
+      "install_dir": "create-master",
+      "aliases": [
+        "create-master"
+      ],
+      "bundle_paths": [
+        "SKILL.md",
+        "tools",
+        "prompts",
+        "references",
+        "requirements.txt",
+        "ETHICS.md",
+        "LICENSE",
+        "masters"
+      ]
+    },
+    {
+      "name": "buddhist-quote-trace",
+      "kind": "capability",
+      "summary": "引文溯源：这句话真出自佛经吗？中文查 CBETA、英文查 SuttaCentral，附伪托语录清单 / is this quote really in the canon",
+      "source": "capabilities/buddhist-quote-trace",
+      "install_dir": "buddhist-quote-trace",
+      "aliases": [
+        "buddhist-quote-trace"
+      ]
+    },
+    {
+      "name": "buddhist-citation",
+      "kind": "capability",
+      "summary": "出处解析：经号 → 书名、链接、是否存在 / resolve CBETA, SuttaCentral, BDRC, Toh ids",
+      "source": "capabilities/buddhist-citation",
+      "install_dir": "buddhist-citation",
+      "aliases": [
+        "buddhist-citation"
+      ]
+    }
+  ]
+}

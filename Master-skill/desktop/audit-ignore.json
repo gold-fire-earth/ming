@@ -1,0 +1,4 @@
+{
+  "_comment": "cargo audit 的抑制清单，security-scan.yml 的 --ignore 参数由它生成（单一来源），scripts/check-audit-ignores.py 逐条核对它没有过期。抑制一条 advisory 必须写明为什么它对本产物不适用、以及是怎么确认的——不是『看起来还好』。清单会双向失效：未登记的 advisory 由 cargo audit 自己判红；登记了却已不在扫描结果里的，由检查脚本判红并要求删除。",
+  "ignore": []
+}

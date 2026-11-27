@@ -1,0 +1,287 @@
+name: Security Scanning
+
+# What this covers that Dependabot does not.
+#
+# Dependabot answers "is this dependency old?". It does not answer "does the
+# version we pin have a known CVE?", and it says nothing at all about the code
+# in this repo. Until 2026-09-06 there was no SAST here of any kind and no
+# advisory-database check on any of the four ecosystems — including the 408
+# crates behind the desktop binary users download and execute.
+#
+# Three independent things run here, deliberately not merged into one job:
+#
+#   1. CodeQL over the code we wrote (Python validators/tools, the npx CLI,
+#      and the workflows themselves — `actions` catches script injection in
+#      `run:` blocks, which is a mistake this repo has already had to reason
+#      about once; see the SMOKE_MASTER comment in validate-and-test.yml).
+#   2. Advisory-database checks against the pinned dependency sets, one per
+#      ecosystem, so a CVE published against a version we hold is noticed
+#      without waiting for an upgrade to exist.
+#
+#      These are NOT redundant with Dependabot alerts. Measured 2026-09-07:
+#      of the five RustSec advisories against this repo's crates, GHSA — what
+#      Dependabot alerts read — carries exactly one, and that one (a 2023
+#      `webbrowser` advisory for < 0.8.3) does not even apply here. It has
+#      nothing for event-listener, quick-xml, paste, ttf-parser, or for
+#      RUSTSEC-2026-0257, the argument injection we actually had. `cargo
+#      audit` reads RustSec directly and is the only thing that sees them.
+#   3. dependency-review on PRs, which blocks a *newly introduced* vulnerable
+#      dependency at review time rather than reporting it after merge.
+#
+# None of these are in branch protection yet — a scanner's first weeks are
+# mostly about learning its false-positive rate. That is NOT the same as the
+# advisory-gate problem this repo keeps finding in itself: these jobs fail
+# loudly and show a red X. They just do not block the merge button. A gate
+# that goes red and is ignored is a decision someone made; a gate that goes
+# green having checked nothing is one nobody made.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, Tuesdays 06:00 UTC. Offset from Monday's link-check cron so
+    # a bad week does not arrive as one indistinguishable pile of red.
+    - cron: '0 6 * * 2'
+  workflow_dispatch:
+
+# Same grouping as validate-and-test.yml; see the note there. `head_ref` so a
+# PR's push and pull_request events share one group, and a distinct per-run
+# group on main so a merge is never queued behind (and then cancelled by) the
+# weekly cron.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{
+      github.ref == 'refs/heads/main' && github.run_id
+      || github.head_ref || github.ref
+    }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Required to upload results to the code-scanning API.
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370  # v4.39.1
+        with:
+          languages: ${{ matrix.language }}
+          # security-extended adds the lower-severity and higher-noise queries.
+          # Worth it here: this repo's threat model is dominated by injection
+          # into text that reaches a system prompt, which the default suite
+          # under-weights.
+          queries: security-extended
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370  # v4.39.1
+        with:
+          category: /language:${{ matrix.language }}
+
+  cargo-audit:
+    name: Advisory check — cargo (desktop binary)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Cache cargo-audit binary
+        # It builds from source and takes minutes; only the first run pays.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          # `cargo-audit-bin-`, NOT `cargo-audit-`. validate-and-test.yml's
+          # desktop-rust cache restores on `restore-keys: ${{ runner.os }}-cargo-`,
+          # and `Linux-cargo-audit-0.22.2` starts with `Linux-cargo-`. On the
+          # first Cargo.lock change after this lands — i.e. exactly the weekly
+          # Dependabot cargo PR added in the same branch — desktop-rust would
+          # miss its exact key, restore THIS cache instead (one file, no crate
+          # registry, no target dir), rebuild all 408 crates, and report
+          # "Cache restored from key: Linux-cargo-audit-…" while doing it.
+          key: ${{ runner.os }}-cargo-audit-bin-0.22.2
+
+      - name: Install cargo-audit (pinned)
+        # 0.22.2, NOT the 0.21.x line: 0.21.2 cannot parse the current RustSec
+        # database at all — it aborts with "unsupported CVSS version: 4.0" on
+        # advisories that carry a CVSS 4.0 vector, before looking at a single
+        # crate. Pinning it would have made this job red on every run, in every
+        # repo, for a reason having nothing to do with our dependencies.
+        run: |
+          if [ ! -x "$HOME/.cargo/bin/cargo-audit" ]; then
+            cargo install cargo-audit --version 0.22.2 --locked
+          fi
+          cargo audit --version
+
+      - name: Cache the RustSec advisory database
+        # cargo-audit clones RustSec/advisory-db on every run otherwise. Keyed
+        # by day so it still refreshes daily — a stale advisory database is the
+        # one thing this job cannot afford.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cargo/advisory-db
+          key: ${{ runner.os }}-rustsec-db-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-rustsec-db-
+
+      - name: Report every advisory (informational, never fails)
+        # No suppressions at all, so the ignore list in the next step can
+        # silence an exit code but never the finding itself — a stale
+        # `--ignore` is the same defect as a stale ADVISORY_GATES entry.
+        #
+        # Yes, this walks the 408 crates a second time. Deliberately left that
+        # way: the scan is a second or two once the advisory database is cached
+        # (the three minutes on a cold run is cargo-audit compiling), and the
+        # alternative — one `--json` pass plus a script re-deriving which
+        # findings are suppressed — would be a second implementation of
+        # cargo-audit's exit logic, free to drift from the real one. Duplicated
+        # work is cheaper than a duplicated definition of "did this pass".
+        run: cargo audit --file desktop/Cargo.lock || true
+
+      - name: Every suppression must still match a real advisory
+        # The step below carries `--ignore` flags, and its own comment says a
+        # stale one is the same defect as a stale ADVISORY_GATES entry — but
+        # until 2026-09-13 nothing checked that. If quick-xml goes above 0.41
+        # upstream, those flags stay on the command line; a later dependency
+        # dragging 0.30 back in would have its 7.5 swallowed in silence, CI
+        # green. A suppression has to disappear together with the thing it
+        # suppresses. On 2026-09-14 this step reported both quick-xml entries
+        # as stale once wayland-scanner 0.31.11 took quick-xml to 0.41.
+        #
+        # This checks the list, not the verdict — `cargo audit` below is still
+        # the only thing that decides whether the scan passes, so there is no
+        # second implementation of its exit logic to drift.
+        run: |
+          cargo audit --file desktop/Cargo.lock --json > audit.json || true
+          python3 scripts/check-audit-ignores.py audit.json
+
+      - name: Fail on any actionable advisory
+        # 408 crates behind eframe/egui, and the only artifact in this repo
+        # that users download and run as an executable.
+        #
+        # NOT `--deny warnings`. The scan reports two "unmaintained" notices
+        # (paste, ttf-parser) with no fixed version in existence; cargo-audit
+        # already scores those as warnings rather than errors, and
+        # --deny warnings would promote them into a permanent red over
+        # something nobody can act on. A false red is worse than no check —
+        # the same conclusion clawhub-publish.yml reached the hard way. They
+        # are therefore left visible and unsuppressed.
+        #
+        # Measured 2026-09-06 with cargo-audit 0.22.2: 4 vulnerabilities and
+        # 2 warnings. Two quick-xml advisories were then suppressed while
+        # upstream held both copies below the fix:
+        #
+        #   RUSTSEC-2026-0194  quick-xml  DoS: quadratic duplicate-attribute scan
+        #   RUSTSEC-2026-0195  quick-xml  DoS: unbounded namespace allocation
+        #
+        # Neither reached the shipped binary, measured on 2026-09-13; the
+        # evidence is in the git history of desktop/audit-ignore.json. On
+        # 2026-09-14 wayland-scanner 0.31.11 had moved to quick-xml 0.41:
+        # `cargo update -p wayland-scanner` took the lock from quick-xml 0.39.4
+        # to 0.41.0, cargo audit reported no vulnerabilities, and both
+        # suppressions were deleted. The registry is empty, so this step passes
+        # no --ignore at all.
+        #
+        # Unmaintained notices are deliberately NOT suppressed: cargo-audit
+        # scores them as warnings, so they stay printed and harmless.
+        # As of 2026-11-22 (RUSTSEC-2026-0592, url, fixed by url 2.5.9; yanked
+        # async-executor / clipboard-win and unsound rustix 1.1.4 also moved to
+        # fixed releases) the only ones left are zbus_names / zvariant /
+        # zvariant_derive (RUSTSEC-2026-0370..0372): merged into zbus 6, while
+        # eframe's Linux accessibility stack (accesskit_unix → zbus 5) still
+        # pins the standalone crates. They go away when egui moves to zbus 6.
+        # Suppressing something that is not breaking anything only hides it.
+        #
+        # Everything that COULD be fixed was fixed when this gate went in
+        # (2026-09): event-listener 5.4.1 → 5.4.2 (!Send crossing threads) and
+        # webbrowser 1.2.1 → 1.2.4 (Unix BROWSER argument injection).
+        #
+        # The ids come from `desktop/audit-ignore.json`, not from this line:
+        # one list, so a suppression cannot be added here without the reason,
+        # the evidence and the review date that the check above enforces.
+        run: |
+          # One id per line, and nothing at all for an empty registry.
+          # `print('\n'.join(...))` printed a blank line for an empty list,
+          # mapfile read it as one empty id, and the command got `--ignore ""`.
+          mapfile -t IGNORES < <(
+            python3 -c "import json; [print(e['id']) for e in json.load(open('desktop/audit-ignore.json'))['ignore']]"
+          )
+          ARGS=()
+          for id in "${IGNORES[@]}"; do ARGS+=(--ignore "$id"); done
+          echo "suppressing: ${IGNORES[*]:-<none>}"
+          cargo audit --file desktop/Cargo.lock "${ARGS[@]}"
+
+  pip-audit:
+    name: Advisory check — pip
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-eval.txt
+            requirements-dev.txt
+
+      - name: Install pip-audit (pinned)
+        # 2.10.0 is the version this job was actually verified against — it is
+        # what found PYSEC-2026-1845 in requirements-eval.txt. Pinning a
+        # plausible-looking number instead is how the cargo job below nearly
+        # shipped with a cargo-audit that cannot parse the advisory database.
+        run: pip install pip-audit==2.10.0
+
+      - name: Audit every requirement set
+        # requirements-eval.txt is included because those packages are
+        # installed into the job that carries ANTHROPIC_API_KEY;
+        # requirements-dev.txt (pytest) is where PYSEC-2026-1845 was found.
+        run: |
+          pip-audit --requirement requirements.txt --strict
+          pip-audit --requirement requirements-eval.txt --strict
+          pip-audit --requirement requirements-dev.txt --strict
+
+  dependency-review:
+    name: Dependency review (PR only)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # NOTE (2026-09-06): this job failed in 4s on its first real run with
+      # "Dependency review is not supported on this repository" — the
+      # dependency graph was disabled, and with it Dependabot security alerts,
+      # so no CVE against a held dependency had ever been reported. Both were
+      # turned on the same day. There is deliberately no skip-if-disabled
+      # branch: if that setting is ever switched off again, this job SHOULD go
+      # red, because the alerting it gates goes silent at the same moment. The
+      # four-second failure above is the message.
+      - name: Review newly introduced dependencies
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294  # v5.0.0
+        with:
+          # Catch a vulnerable dependency at the moment it is introduced,
+          # rather than reporting it after it is already on main.
+          fail-on-severity: high
+          # This project's code is MIT (its content CC BY-NC-SA / CC BY, see
+          # ETHICS.md §4) and redistributes third-party data under
+          # audited terms (see ETHICS.md §2); a copyleft runtime dependency
+          # arriving unnoticed is a licensing problem, not just a legal note.
+          deny-licenses: GPL-3.0, AGPL-3.0
+          comment-summary-in-pr: never

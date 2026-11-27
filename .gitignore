@@ -1,0 +1,11 @@
+# 本地环境与运行产物
+.venv/
+.tmp/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# 上游仓库里可能出现的构建/覆盖率产物
+coverage/
+node_modules/
