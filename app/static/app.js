@@ -1,0 +1,772 @@
+/* ming · 六术排盘前端。无构建步骤，直接由 FastAPI 静态托管。 */
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+const form = document.getElementById('case-form');
+const field = (name) => form.elements.namedItem(name);
+const submitBtn = document.getElementById('submit-btn');
+const resultEmpty = document.getElementById('result-empty');
+const resultContent = document.getElementById('result-content');
+const resultError = document.getElementById('result-error');
+const resultErrorText = document.getElementById('result-error-text');
+const view = document.getElementById('view');
+const tabs = document.getElementById('tabs');
+const formError = document.getElementById('form-error');
+
+const state = { data: null, active: null };
+
+const ART_ORDER = [
+  ['bazi', '八字'],
+  ['ziwei', '紫微'],
+  ['qimen', '奇门'],
+  ['tarot', '塔罗'],
+  ['feixing', '飞星']
+];
+
+const GAN_ELEMENT = {
+  '甲': '木', '乙': '木', '丙': '火', '丁': '火', '戊': '土',
+  '己': '土', '庚': '金', '辛': '金', '壬': '水', '癸': '水'
+};
+const ZHI_ELEMENT = {
+  '寅': '木', '卯': '木', '巳': '火', '午': '火',
+  '辰': '土', '戌': '土', '丑': '土', '未': '土',
+  '申': '金', '酉': '金', '亥': '水', '子': '水'
+};
+const ELEMENT_CLASS = { '木': 'el-wood', '火': 'el-fire', '土': 'el-earth', '金': 'el-metal', '水': 'el-water' };
+const ELEMENT_VAR = { '木': 'wood', '火': 'fire', '土': 'earth', '金': 'metal', '水': 'water' };
+
+function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function div(cls, html) {
+  const node = document.createElement('div');
+  if (cls) node.className = cls;
+  if (html != null) node.innerHTML = html;
+  return node;
+}
+
+function sectionTitle(text) {
+  return el('h3', 'section-title', text);
+}
+
+function elementClass(char) {
+  const element = GAN_ELEMENT[char] || ZHI_ELEMENT[char] || '';
+  return ELEMENT_CLASS[element] || '';
+}
+
+function dataTable(headers, rows) {
+  const head = '<thead><tr>' + headers.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead>';
+  const body = '<tbody>' + rows.map(function (row) {
+    return '<tr>' + row.map(function (cell) {
+      return '<td>' + (cell == null ? '' : esc(cell)) + '</td>';
+    }).join('') + '</tr>';
+  }).join('') + '</tbody>';
+  return '<div class="table-wrap"><table class="data-table">' + head + body + '</table></div>';
+}
+
+/* ------------------------------------------------------------------ */
+/* 主题与健康检查                                                       */
+/* ------------------------------------------------------------------ */
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('ming-theme', theme); } catch (err) { /* ignore */ }
+}
+
+function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem('ming-theme'); } catch (err) { /* ignore */ }
+  applyTheme(saved === 'dark' ? 'dark' : 'light');
+  document.getElementById('theme-toggle').addEventListener('click', function () {
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  });
+}
+
+async function checkHealth() {
+  const health = document.getElementById('health');
+  const text = document.getElementById('health-text');
+  try {
+    const response = await fetch('/api/health');
+    if (!response.ok) throw new Error('bad');
+    health.classList.add('ok');
+    text.textContent = '引擎就绪';
+  } catch (err) {
+    health.classList.add('bad');
+    text.textContent = '后端未连接';
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 表单                                                                */
+/* ------------------------------------------------------------------ */
+
+function pad(number) { return String(number).padStart(2, '0'); }
+
+function defaultAskedAt() {
+  const now = new Date();
+  return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) +
+    'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+}
+
+function selectedEngines() {
+  return $$('input[name="engine"]:checked').map(function (input) { return input.value; });
+}
+
+function buildPayload() {
+  const data = new FormData(form);
+  const question = String(data.get('question') || '').trim();
+  if (!question) throw new Error('请先写下要问的事。');
+  const date = String(data.get('date') || '');
+  if (!date) throw new Error('请填写阳历生日。');
+
+  const engines = selectedEngines();
+  if (!engines.length) throw new Error('至少勾选一个流派。');
+
+  const payload = {
+    subject: {
+      name: String(data.get('name') || '').trim() || null,
+      gender: String(data.get('gender') || '男'),
+      birth: {
+        date: date,
+        time: String(data.get('time') || '') || null,
+        place: String(data.get('place') || '').trim() || null
+      }
+    },
+    question: {
+      text: question,
+      type: String(data.get('qtype') || '综合'),
+      asked_at: String(data.get('asked_at') || '') || null
+    },
+    tarot: { spread: 'three' },
+    engines: engines
+  };
+
+  if (data.get('house_on')) {
+    const facing = String(data.get('facing') || '').trim();
+    const moveIn = String(data.get('move_in_year') || '').trim();
+    if (!facing || !moveIn) throw new Error('勾选了飞星，请补全朝向与入住年份。');
+    payload.house = { facing: /^[0-9]+(\.[0-9]+)?$/.test(facing) ? Number(facing) : facing, move_in_year: Number(moveIn) };
+  }
+
+  const partnerDate = String(data.get('partner_date') || '');
+  if (partnerDate) {
+    payload.partner = {
+      gender: String(data.get('partner_gender') || '女'),
+      birth: {
+        date: partnerDate,
+        time: String(data.get('partner_time') || '') || null
+      }
+    };
+  }
+
+  return payload;
+}
+
+function setLoading(loading) {
+  submitBtn.disabled = loading;
+  submitBtn.querySelector('.btn-label').textContent = loading ? '起盘中' : '起 盘';
+  submitBtn.querySelector('.spinner').hidden = !loading;
+}
+
+function showFormError(message) {
+  formError.textContent = message;
+  formError.hidden = false;
+}
+
+function clearFormError() {
+  formError.hidden = true;
+  formError.textContent = '';
+}
+
+/* ------------------------------------------------------------------ */
+/* 运行与状态                                                          */
+/* ------------------------------------------------------------------ */
+
+async function runCase() {
+  clearFormError();
+  let payload;
+  try {
+    payload = buildPayload();
+  } catch (err) {
+    showFormError(err.message);
+    return;
+  }
+
+  setLoading(true);
+  resultError.hidden = true;
+  try {
+    const response = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      let detail = body && body.detail;
+      if (Array.isArray(detail)) detail = detail.map(function (d) { return d.msg; }).join('；');
+      throw new Error(detail || ('HTTP ' + response.status));
+    }
+    state.data = body;
+    renderResults(body);
+  } catch (err) {
+    showRunError(err.message || '未知错误');
+  } finally {
+    setLoading(false);
+  }
+}
+
+function showRunError(message) {
+  resultEmpty.hidden = true;
+  resultContent.hidden = true;
+  resultError.hidden = false;
+  resultErrorText.textContent = message;
+}
+
+function renderResults(data) {
+  const available = ART_ORDER.filter(function (pair) {
+    const item = data.results[pair[0]];
+    return item && item.ok;
+  });
+  if (!available.length) {
+    const errors = Object.keys(data.results).map(function (key) {
+      return key + '：' + (data.results[key].error || '失败');
+    }).join(String.fromCharCode(10));
+    showRunError('所有流派都没有出盘。' + String.fromCharCode(10) + errors);
+    return;
+  }
+
+  resultEmpty.hidden = true;
+  resultError.hidden = true;
+  resultContent.hidden = false;
+
+  const caseData = data.case;
+  document.getElementById('result-title').textContent = caseData.title || caseData.id;
+  const okCount = available.length;
+  document.getElementById('result-meta').textContent =
+    '生成于 ' + (data.generated_at || '').replace('T', ' ').slice(0, 19) +
+    ' · ' + okCount + ' 个流派出盘 · ' + (caseData.id || '');
+
+  const allTabs = available.concat([['report', '报告']]);
+  tabs.innerHTML = '';
+  allTabs.forEach(function (pair, index) {
+    const button = el('button', 'tab' + (index === 0 ? ' active' : ''), pair[1]);
+    button.type = 'button';
+    button.dataset.key = pair[0];
+    button.setAttribute('role', 'tab');
+    button.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
+    button.addEventListener('click', function () { activateTab(pair[0]); });
+    tabs.appendChild(button);
+  });
+
+  const failures = Object.keys(data.results).filter(function (key) {
+    const item = data.results[key];
+    return item && !item.ok && !item.skipped && key !== 'bazi_classic';
+  });
+
+  state.active = available[0][0];
+  renderView(state.active, failures);
+}
+
+function activateTab(key) {
+  if (state.active === key) return;
+  state.active = key;
+  $$('.tab', tabs).forEach(function (button) {
+    const active = button.dataset.key === key;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  renderView(key, []);
+}
+
+function renderView(key, failures) {
+  if (!state.data) return;
+  view.innerHTML = '';
+  if (failures && failures.length) {
+    const note = div('failure-note');
+    note.textContent = '这些流派未出盘：' + failures.map(function (name) {
+      return name + '（' + (state.data.results[name].error || '').split(String.fromCharCode(10))[0] + '）';
+    }).join('；');
+    view.appendChild(note);
+  }
+  if (key === 'report') {
+    const pre = el('pre', 'report-pre', state.data.report || '');
+    view.appendChild(pre);
+    return;
+  }
+  const data = state.data.results[key] && state.data.results[key].data;
+  if (!data) {
+    view.appendChild(div('subtle', '没有可展示的数据。'));
+    return;
+  }
+  const renderers = {
+    bazi: renderBazi,
+    ziwei: renderZiwei,
+    qimen: renderQimen,
+    tarot: renderTarot,
+    feixing: renderFeixing
+  };
+  renderers[key](data);
+}
+
+/* ------------------------------------------------------------------ */
+/* 八字                                                                */
+/* ------------------------------------------------------------------ */
+
+function renderBazi(d) {
+  const root = div('');
+  const labels = ['年柱', '月柱', '日柱', '时柱'];
+
+  root.appendChild(sectionTitle('四柱'));
+  const grid = div('pillars');
+  (d.pillars || []).forEach(function (pillar, index) {
+    const ganzhi = pillar.ganzhi || '';
+    const gan = ganzhi.charAt(0);
+    const zhi = ganzhi.charAt(1);
+    const hidden = (pillar.hidden || []).map(function (h) {
+      return '<span>' + esc(h.gan) + '·' + esc(h.shishen) + '</span>';
+    }).join('');
+    const card = div('pillar' + (index === 2 ? ' day' : ''));
+    card.innerHTML =
+      '<div class="pillar-label">' + labels[index] + '</div>' +
+      '<div class="pillar-gz">' +
+        '<span class="gan ' + elementClass(gan) + '">' + esc(gan) + '</span>' +
+        '<span class="zhi ' + elementClass(zhi) + '">' + esc(zhi) + '</span>' +
+      '</div>' +
+      '<div class="pillar-shishen">' + esc(pillar.gan_shishen || '') + '</div>' +
+      '<div class="hidden-stems">' + hidden + '</div>' +
+      '<dl class="pillar-meta">' +
+        '<div><dt>纳音</dt><dd>' + esc(pillar.nayin) + '</dd></div>' +
+        '<div><dt>长生</dt><dd>' + esc(pillar.changsheng) + '</dd></div>' +
+        '<div><dt>旬空</dt><dd>' + esc(pillar.xunkong) + '</dd></div>' +
+      '</dl>';
+    grid.appendChild(card);
+  });
+  root.appendChild(grid);
+
+  const counts = d.wuxing_count || {};
+  const hiddenCounts = d.wuxing_hidden || {};
+  const keys = ['木', '火', '土', '金', '水'];
+  let max = 1;
+  keys.forEach(function (key) {
+    max = Math.max(max, counts[key] || 0, hiddenCounts[key] || 0);
+  });
+  root.appendChild(sectionTitle('五行分布'));
+  const wuxing = div('wuxing');
+  keys.forEach(function (key) {
+    const visible = counts[key] || 0;
+    const hidden = hiddenCounts[key] || 0;
+    const pct = Math.round((visible / max) * 100);
+    wuxing.innerHTML +=
+      '<div class="wx-row">' +
+        '<span class="' + ELEMENT_CLASS[key] + '">' + key + '</span>' +
+        '<span class="wx-bar"><i style="width:' + pct + '%;background:var(--' + ELEMENT_VAR[key] + ')"></i></span>' +
+        '<span class="wx-val">' + visible + ' 明 / ' + hidden + ' 藏</span>' +
+      '</div>';
+  });
+  root.appendChild(wuxing);
+
+  const siling = d.siling || {};
+  if (siling.jie) {
+    const p = el('p', 'subtle', '月令：' + siling.jie + ' 后第 ' + siling.day_n + ' 天，司令 ' + (siling.ruler || '—'));
+    p.style.marginTop = '10px';
+    root.appendChild(p);
+  }
+
+  if (d.shensha && d.shensha.length) {
+    root.appendChild(sectionTitle('神煞'));
+    const row = div('tag-row');
+    d.shensha.forEach(function (item) {
+      const tag = div('tag');
+      tag.innerHTML = '<b>' + esc(item.name) + '</b><span>' + esc((item.hits || []).join('、')) + '</span>';
+      row.appendChild(tag);
+    });
+    root.appendChild(row);
+  }
+
+  if (d.tiaohou && d.tiaohou.passages && d.tiaohou.passages.length) {
+    root.appendChild(sectionTitle('调候参考'));
+    const quote = el('blockquote', '', d.tiaohou.passages[0].text || '');
+    root.appendChild(quote);
+    root.appendChild(div('subtle', '来源：' + (d.tiaohou.book || '') + '。只作原文参考，不代表旺衰结论。'));
+  }
+
+  if (d.dayun && d.dayun.length) {
+    root.appendChild(sectionTitle('大运'));
+    const row = div('dayun');
+    const focusAge = d.focus && d.focus.age;
+    d.dayun.forEach(function (run) {
+      const startAge = run.start_age && run.start_age[0];
+      const current = focusAge != null && startAge != null && focusAge >= startAge && focusAge < startAge + 10;
+      const item = div('dayun-item' + (current ? ' current' : ''));
+      item.innerHTML =
+        '<b>' + esc(run.ganzhi) + '</b>' +
+        '<span>' + (startAge == null ? '—' : startAge + ' 岁起') + '</span><br>' +
+        '<span>' + esc(run.gan_shishen || '') + '</span>';
+      row.appendChild(item);
+    });
+    root.appendChild(row);
+  }
+
+  if (d.focus) {
+    root.appendChild(sectionTitle('关注流年'));
+    const focus = d.focus;
+    const card = div('focus-card');
+    card.innerHTML =
+      '<div><div class="k">年份</div><div class="v">' + esc(focus.year) + '</div></div>' +
+      '<div><div class="k">干支</div><div class="v">' + esc(focus.ganzhi) + '</div></div>' +
+      '<div><div class="k">虚岁</div><div class="v">' + esc(focus.age) + '</div></div>' +
+      '<div><div class="k">十神</div><div class="v">' + esc(focus.gan_shishen) + '</div></div>' +
+      '<div style="grid-column:1/-1"><div class="k">与原局关系</div><div class="v small">' +
+        esc((focus.relations || []).join('；') || '无') + '</div></div>';
+    root.appendChild(card);
+  }
+
+  if (d.warnings && d.warnings.length) {
+    root.appendChild(div('subtle', '脚本警告：' + d.warnings.join('；')));
+  }
+  view.appendChild(root);
+}
+
+/* ------------------------------------------------------------------ */
+/* 紫微                                                                */
+/* ------------------------------------------------------------------ */
+
+function renderZiwei(d) {
+  const chart = d.chart || {};
+  const root = div('');
+  const byBranch = {};
+  (chart.palaces || []).forEach(function (palace) { byBranch[palace.branch] = palace; });
+
+  const layout = [
+    ['巳', '午', '未', '申'],
+    ['辰', null, null, '酉'],
+    ['卯', null, null, '戌'],
+    ['寅', '丑', '子', '亥']
+  ];
+
+  root.appendChild(sectionTitle('十二宫'));
+  const wrap = div('ziwei-wrap');
+
+  const center = div('zw-center');
+  center.style.gridColumn = '2 / 4';
+  center.style.gridRow = '2 / 4';
+  const sihuaTags = (chart.year_sihua || []).map(function (item) {
+    return '<span class="sihua sihua-' + esc(item.type) + '">' + esc(item.type.charAt(1)) + ' ' + esc(item.star) + '</span>';
+  }).join(' ');
+  center.innerHTML =
+    '<div class="kv">五行局</div>' +
+    '<div class="big">' + esc((chart.wuxing_ju && chart.wuxing_ju.name) || '—') + '</div>' +
+    '<div class="kv">命主 ' + esc(chart.ming_zhu) + ' · 身主 ' + esc(chart.shen_zhu) + '</div>' +
+    '<div class="kv">大限 ' + esc(chart.decadal_direction) + '</div>' +
+    '<div class="tag-row" style="justify-content:center;margin-top:6px">' + sihuaTags + '</div>';
+  wrap.appendChild(center);
+
+  layout.forEach(function (row, r) {
+    row.forEach(function (branch, c) {
+      if (!branch) return;
+      const palace = byBranch[branch];
+      if (!palace) return;
+      const cell = div('zw-cell' + (palace.name === '命宫' ? ' ming' : ''));
+      cell.style.gridColumn = String(c + 1);
+      cell.style.gridRow = String(r + 1);
+      const majors = (palace.major_stars || []).map(function (star) {
+        const sihua = star.sihua ? '<span class="sihua sihua-' + esc(star.sihua) + '">' + esc(star.sihua.charAt(1)) + '</span>' : '';
+        return '<span class="star major">' + esc(star.name) +
+          '<span class="bright"> ' + esc(star.brightness || '') + '</span>' + sihua + '</span>';
+      }).join('');
+      const minors = (palace.minor_stars || []).map(function (star) {
+        return '<span class="star">' + esc(star.name) + '</span>';
+      }).join('');
+      const decade = palace.decadal || {};
+      cell.innerHTML =
+        '<div class="zw-head"><span>' + esc(branch) + '</span><span>' +
+          (palace.is_shen_gong ? '身宫' : '') + '</span></div>' +
+        '<div class="zw-name">' + esc(palace.name) + '</div>' +
+        '<div class="zw-stars">' + majors + minors + '</div>' +
+        '<div class="zw-foot">' + esc(decade.start_age) + '–' + esc(decade.end_age) + ' 岁</div>';
+      wrap.appendChild(cell);
+    });
+  });
+  root.appendChild(wrap);
+
+  const horoscope = d.horoscope || {};
+  const rows = [];
+  if (horoscope.decadal) {
+    rows.push([
+      '大限', horoscope.decadal.ganzhi,
+      horoscope.decadal.start_age + '–' + horoscope.decadal.end_age + ' 虚岁',
+      horoscope.decadal.natal_palace,
+      (horoscope.decadal.sihua || []).map(function (s) { return s.type + s.star; }).join('；')
+    ]);
+  }
+  if (horoscope.yearly) {
+    rows.push([
+      '流年 ' + horoscope.yearly.ganzhi, String(horoscope.query_lunar_year || ''),
+      '虚岁 ' + (horoscope.nominal_age || ''),
+      horoscope.yearly.ming_on_natal_palace,
+      (horoscope.yearly.sihua || []).map(function (s) { return s.type + s.star; }).join('；')
+    ]);
+  }
+  if (rows.length) {
+    root.appendChild(sectionTitle('大限 / 流年'));
+    root.appendChild(div('', dataTable(['层级', '干支', '年龄', '命宫落宫', '四化'], rows)));
+  }
+
+  const check = chart.self_check || {};
+  root.appendChild(div('subtle', '自检：十四主星 ' + (check.major_star_count || 0) + ' 颗，紫微在 ' +
+    (check.ziwei_branch || '—') + '，' + (check.passed ? '通过' : '未通过') + '。'));
+
+  view.appendChild(root);
+}
+
+/* ------------------------------------------------------------------ */
+/* 奇门                                                                */
+/* ------------------------------------------------------------------ */
+
+const QIMEN_ORDER = [4, 9, 2, 3, 5, 7, 8, 1, 6];
+
+function doorNature(door) {
+  if (door === '开门' || door === '休门' || door === '生门') return '吉';
+  if (door === '死门' || door === '惊门' || door === '伤门') return '凶';
+  return '中';
+}
+
+function renderQimen(d) {
+  const chart = d.chart || {};
+  const root = div('');
+  const info = div('tag-row');
+  const items = [
+    ['局', (chart.dun_type || '') + ' · ' + (chart.yuan || '') + ' · ' + (chart.ju_number || '') + ' 局'],
+    ['值符', (chart.zhifu && chart.zhifu.star) || '—'],
+    ['值使', (chart.zhishi && chart.zhishi.door) || '—'],
+    ['空亡', (chart.kongwang || []).join('、') || '无'],
+    ['节气', ((d.calendar && d.calendar.jieqi && d.calendar.jieqi.active_jie) || '—')]
+  ];
+  items.forEach(function (pair) {
+    const tag = div('tag');
+    tag.innerHTML = '<b>' + esc(pair[0]) + '</b><span>' + esc(pair[1]) + '</span>';
+    info.appendChild(tag);
+  });
+  root.appendChild(info);
+
+  const byNumber = {};
+  (chart.palaces || []).forEach(function (palace) { byNumber[palace.palace] = palace; });
+
+  root.appendChild(sectionTitle('九宫盘'));
+  const grid = div('grid3');
+  QIMEN_ORDER.forEach(function (number) {
+    const palace = byNumber[number];
+    if (!palace) return;
+    if (palace.is_center) {
+      const cell = div('qm-cell qm-center');
+      cell.innerHTML =
+        '<div class="qm-top"><span>中 ' + number + '</span><span>寄坤</span></div>' +
+        '<div class="qm-mid"><span class="star-name">' + esc(palace.earth_stem || '') + '</span></div>' +
+        '<div class="qm-stems"><span>地盘 · 中宫</span></div>';
+      grid.appendChild(cell);
+      return;
+    }
+    const nature = doorNature(palace.door);
+    const cell = div('qm-cell');
+    cell.innerHTML =
+      '<div class="qm-top"><span>' + esc(palace.trigram) + number + ' 宫</span><span>' + esc(palace.god || '') + '</span></div>' +
+      '<div class="qm-mid">' +
+        '<span class="star-name">' + esc(palace.star || '—') + '</span>' +
+        '<span class="door-name door-' + nature + '">' + esc(palace.door || '—') + '</span>' +
+      '</div>' +
+      '<div class="qm-stems"><span>天 ' + esc(palace.sky_stem || '—') + '</span><span>地 ' + esc(palace.earth_stem || '—') + '</span></div>';
+    grid.appendChild(cell);
+  });
+  root.appendChild(grid);
+
+  if (chart.detected_patterns && chart.detected_patterns.length) {
+    root.appendChild(sectionTitle('格局'));
+    const list = div('pattern-list');
+    chart.detected_patterns.forEach(function (item) {
+      const row = div('pattern');
+      row.innerHTML = '<span class="nature nature-' + esc(item.nature) + '">' + esc(item.nature) + '</span>' +
+        '<span><b>' + esc(item.name) + '</b> · ' + esc(item.detail) + '（' + esc(item.palace) + ' 宫）</span>';
+      list.appendChild(row);
+    });
+    root.appendChild(list);
+  }
+
+  if (d.warnings && d.warnings.length) {
+    root.appendChild(div('subtle', '脚本警告：' + d.warnings.join('；')));
+  }
+  view.appendChild(root);
+}
+
+/* ------------------------------------------------------------------ */
+/* 塔罗                                                                */
+/* ------------------------------------------------------------------ */
+
+function tarotGlyph(name) {
+  if (name.indexOf('权杖') === 0) return '杖';
+  if (name.indexOf('圣杯') === 0) return '杯';
+  if (name.indexOf('宝剑') === 0) return '剑';
+  if (name.indexOf('星币') === 0) return '币';
+  return '✦';
+}
+
+function renderTarot(d) {
+  const root = div('');
+  const info = div('tag-row');
+  const items = [
+    ['seed', String(d.seed)],
+    ['time_factor', String(d.time_factor)],
+    ['牌阵', d.spread_name || d.spread]
+  ];
+  items.forEach(function (pair) {
+    const tag = div('tag');
+    tag.innerHTML = '<b>' + esc(pair[0]) + '</b><span>' + esc(pair[1]) + '</span>';
+    info.appendChild(tag);
+  });
+  root.appendChild(info);
+
+  root.appendChild(sectionTitle('牌面'));
+  const row = div('tarot-row');
+  (d.cards || []).forEach(function (card) {
+    const reversed = card.orientation === '逆位';
+    const node = div('tarot-card' + (reversed ? ' reversed' : ''));
+    node.innerHTML =
+      '<div class="tarot-pos">' + esc(card.position) + '</div>' +
+      '<div class="tarot-glyph">' + tarotGlyph(card.card) + '</div>' +
+      '<div class="tarot-name">' + esc(card.card) + '</div>' +
+      '<div class="tarot-badges"><span>' + esc(card.orientation) + '</span><span>' +
+        (card.is_major ? '大阿卡纳' : '小阿卡纳') + '</span></div>';
+    row.appendChild(node);
+  });
+  root.appendChild(row);
+  root.appendChild(div('subtle', '抽牌由脚本固定 seed 与 time_factor，可复现；牌义按 tarot-skill 的纪律由模型解读。'));
+  view.appendChild(root);
+}
+
+/* ------------------------------------------------------------------ */
+/* 飞星                                                                */
+/* ------------------------------------------------------------------ */
+
+function renderFeixing(d) {
+  const chart = d.chart || {};
+  const root = div('');
+  const info = div('tag-row');
+  const items = [
+    ['元运', String(chart.yun) + ' 运'],
+    ['坐向', (chart.sit || '') + ' / ' + (chart.facing || '')],
+    ['度数', d.facing_deg == null ? '—' : String(d.facing_deg)],
+    ['流年入中', String(d.annual_center == null ? '—' : d.annual_center)]
+  ];
+  items.forEach(function (pair) {
+    const tag = div('tag');
+    tag.innerHTML = '<b>' + esc(pair[0]) + '</b><span>' + esc(pair[1]) + '</span>';
+    info.appendChild(tag);
+  });
+  root.appendChild(info);
+
+  root.appendChild(sectionTitle('飞星盘'));
+  const grid = div('grid3');
+  const order = ['巽', '离', '坤', '震', '中', '兑', '艮', '坎', '乾'];
+  const yun = chart.yunpan || {};
+  const shan = chart.shan || {};
+  const xiang = chart.xiang || {};
+  order.forEach(function (key) {
+    const cell = div('fx-cell');
+    cell.innerHTML =
+      '<div class="qm-top"><span>' + esc(key) + '</span><span>' + (chart.sit_palace === key || chart.face_palace === key ? '坐/向' : '') + '</span></div>' +
+      '<div class="fx-nums">' +
+        '<div><span>运</span><b>' + esc(yun[key]) + '</b></div>' +
+        '<div><span>山</span><b>' + esc(shan[key]) + '</b></div>' +
+        '<div><span>向</span><b>' + esc(xiang[key]) + '</b></div>' +
+      '</div>';
+    grid.appendChild(cell);
+  });
+  root.appendChild(grid);
+
+  if (chart.patterns && chart.patterns.length) {
+    root.appendChild(sectionTitle('盘式'));
+    root.appendChild(div('subtle', chart.patterns.join('；')));
+  }
+  view.appendChild(root);
+}
+
+/* ------------------------------------------------------------------ */
+/* 示例数据                                                            */
+/* ------------------------------------------------------------------ */
+
+async function loadDemo(thenRun) {
+  try {
+    const response = await fetch('/api/demo');
+    if (!response.ok) throw new Error('示例案例不可用');
+    const demo = await response.json();
+    field('name').value = (demo.subject && demo.subject.name) || '';
+    field('gender').value = (demo.subject && demo.subject.gender) || '男';
+    field('date').value = demo.subject.birth.date || '';
+    field('time').value = demo.subject.birth.time || '';
+    field('place').value = demo.subject.birth.place || '';
+    field('question').value = (demo.question && demo.question.text) || '';
+    field('qtype').value = (demo.question && demo.question.type) || '综合';
+    field('asked_at').value = demo.question && demo.question.asked_at ? demo.question.asked_at.slice(0, 16) : defaultAskedAt();
+    document.getElementById('house_on').checked = false;
+    $$('input[name="engine"]').forEach(function (input) {
+      input.checked = ['bazi', 'ziwei', 'qimen', 'tarot'].indexOf(input.value) >= 0;
+    });
+    if (thenRun) await runCase();
+    else form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    if (thenRun) showRunError(err.message);
+    else showFormError(err.message);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 绑定                                                                */
+/* ------------------------------------------------------------------ */
+
+function init() {
+  initTheme();
+  checkHealth();
+
+  field('asked_at').value = defaultAskedAt();
+  document.getElementById('house_on').addEventListener('change', function (event) {
+    const fold = document.getElementById('house-fold');
+    if (event.target.checked) fold.open = true;
+  });
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    runCase();
+  });
+
+  document.getElementById('load-demo').addEventListener('click', function () { loadDemo(false); });
+  document.getElementById('empty-demo').addEventListener('click', function () { loadDemo(true); });
+  document.getElementById('retry-btn').addEventListener('click', function () { runCase(); });
+
+  document.getElementById('download-report').addEventListener('click', function () {
+    if (!state.data) return;
+    const blob = new Blob([state.data.report], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = (state.data.case.id || 'ming-case') + '-report.md';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  });
+}
+
+init();

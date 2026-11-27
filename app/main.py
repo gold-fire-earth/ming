@@ -1,0 +1,216 @@
+"""ming · 术数可视化界面的后端。
+
+只做三件事：校验输入、调用 pipeline 引擎、把结构化结果交给前端。
+不在这里重写任何术数规则，也不生成吉凶结论。
+"""
+
+from __future__ import annotations
+
+import shutil
+import tempfile
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator
+
+from pipeline.engines import run_engines
+from pipeline.report import render_report
+from pipeline.run_case import CaseError, validate_case
+
+ROOT = Path(__file__).resolve().parent.parent
+APP_DIR = Path(__file__).resolve().parent
+STATIC_DIR = APP_DIR / "static"
+
+CST = timezone(timedelta(hours=8))
+
+app = FastAPI(
+    title="ming · 术数排盘",
+    version="0.1.0",
+    description="六种传统术数的确定性排盘与可视化。排盘由脚本完成，解读由模型负责。",
+)
+
+
+# --------------------------------------------------------------------------- #
+# 请求模型
+# --------------------------------------------------------------------------- #
+
+
+class Birth(BaseModel):
+    calendar: Literal["solar"] = "solar"
+    date: str = Field(description="阳历 YYYY-MM-DD")
+    time: str | None = Field(default=None, description="出生钟点 HH:MM；不确定可留空")
+    place: str | None = None
+    longitude: float | None = Field(default=None, description="东经为正；给出后按真太阳时排时柱")
+
+    @field_validator("date")
+    @classmethod
+    def _date_format(cls, value: str) -> str:
+        try:
+            datetime.strptime(value, "%Y-%m-%d")
+        except ValueError as exc:
+            raise ValueError("日期格式应为 YYYY-MM-DD") from exc
+        return value
+
+    @field_validator("time")
+    @classmethod
+    def _time_format(cls, value: str | None) -> str | None:
+        if value in (None, ""):
+            return None
+        try:
+            datetime.strptime(value, "%H:%M")
+        except ValueError as exc:
+            raise ValueError("时间格式应为 HH:MM") from exc
+        return value
+
+
+class Subject(BaseModel):
+    name: str | None = None
+    gender: Literal["男", "女"]
+    birth: Birth
+    deceased_year: int | None = None
+
+
+class Partner(BaseModel):
+    name: str | None = None
+    gender: Literal["男", "女"]
+    birth: Birth
+
+
+class Question(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    type: str = "综合"
+    asked_at: str | None = Field(default=None, description="ISO 时间；不带时区按东八区处理")
+    city: str | None = None
+
+
+class Tarot(BaseModel):
+    spread: Literal["single", "three", "diamond", "moon", "horseshoe", "celtic"] = "three"
+    seed: int | None = None
+    time_factor: Literal["morning", "afternoon", "night"] | None = None
+
+
+class House(BaseModel):
+    facing: str | int = Field(description="向首度数或山名，如 187 或 午")
+    move_in_year: int
+    annual: int | None = None
+    tigua: bool = False
+
+
+class CasePayload(BaseModel):
+    id: str | None = None
+    title: str | None = None
+    subject: Subject
+    partner: Partner | None = None
+    question: Question
+    tarot: Tarot = Field(default_factory=Tarot)
+    house: House | None = None
+    engines: list[str] | None = Field(
+        default=None,
+        description="要运行的引擎；省略表示全部。可选 bazi/bazi_classic/qimen/ziwei/tarot/feixing",
+    )
+
+
+ALL_ENGINES = ("bazi", "bazi_classic", "qimen", "ziwei", "tarot", "feixing")
+
+
+def _normalize_asked_at(value: str | None) -> str:
+    if not value:
+        return datetime.now(CST).isoformat(timespec="seconds")
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="asked_at 不是合法 ISO 时间") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=CST)
+    return parsed.isoformat(timespec="seconds")
+
+
+def build_case(payload: CasePayload) -> dict[str, Any]:
+    now = datetime.now(CST)
+    case_id = payload.id or f"web-{now:%Y%m%d-%H%M%S}"
+    subject = payload.subject.model_dump()
+    case: dict[str, Any] = {
+        "id": case_id,
+        "title": payload.title or f'{subject.get("name") or "未命名"} · {payload.question.text[:24]}',
+        "subject": subject,
+        "partner": payload.partner.model_dump() if payload.partner else None,
+        "question": {
+            **payload.question.model_dump(),
+            "asked_at": _normalize_asked_at(payload.question.asked_at),
+        },
+        "tarot": payload.tarot.model_dump(),
+        "house": payload.house.model_dump() if payload.house else None,
+    }
+    if payload.subject.deceased_year:
+        case["subject"]["deceased_year"] = payload.subject.deceased_year
+    return case
+
+
+def _public_results(results: dict[str, Any]) -> dict[str, Any]:
+    """去掉命令行的绝对路径，只保留状态和结构化输出。"""
+    public: dict[str, Any] = {}
+    for name, item in results.items():
+        public[name] = {k: v for k, v in item.items() if k != "cmd"}
+    return public
+
+
+# --------------------------------------------------------------------------- #
+# 路由
+# --------------------------------------------------------------------------- #
+
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "app": "ming",
+        "version": app.version,
+        "engines": list(ALL_ENGINES),
+        "time": datetime.now(CST).isoformat(timespec="seconds"),
+    }
+
+
+@app.get("/api/demo")
+def demo() -> dict[str, Any]:
+    import json
+
+    path = ROOT / "cases" / "demo-001" / "case.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="示例案例不存在")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@app.post("/api/run")
+def run_case(payload: CasePayload) -> dict[str, Any]:
+    case = build_case(payload)
+    try:
+        validate_case(case)
+    except CaseError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    skip = set(ALL_ENGINES) - set(payload.engines or ALL_ENGINES)
+    workdir = Path(tempfile.mkdtemp(prefix="ming-web-"))
+    try:
+        results = run_engines(case, workdir, skip=skip)
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    report = render_report(case, results)
+    return {
+        "case": case,
+        "results": _public_results(results),
+        "report": report,
+        "generated_at": datetime.now(CST).isoformat(timespec="seconds"),
+    }
+
+
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

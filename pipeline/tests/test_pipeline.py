@@ -1,0 +1,81 @@
+"""pipeline 的最小回归：案例校验、报告结构、抽牌可复现。"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT))
+
+from pipeline.engines import run_bazi, run_tarot, tarot_seed, tarot_time_factor  # noqa: E402
+from pipeline.report import render_report  # noqa: E402
+from pipeline.run_case import CaseError, load_case, validate_case  # noqa: E402
+
+DEMO = ROOT / "cases" / "demo-001" / "case.json"
+
+
+class TestCaseLoading(unittest.TestCase):
+    def test_demo_case_loads(self):
+        case = load_case(DEMO)
+        self.assertEqual(case["id"], "demo-001")
+        self.assertEqual(case["subject"]["gender"], "男")
+
+    def test_missing_question_is_rejected(self):
+        case = json.loads(DEMO.read_text(encoding="utf-8"))
+        case["question"]["text"] = ""
+        with self.assertRaises(CaseError):
+            validate_case(case)
+
+    def test_bad_gender_is_rejected(self):
+        case = json.loads(DEMO.read_text(encoding="utf-8"))
+        case["subject"]["gender"] = "男男"
+        with self.assertRaises(CaseError):
+            validate_case(case)
+
+
+class TestEngines(unittest.TestCase):
+    def test_bazi_pillars_match_zero_dep_engine(self):
+        case = load_case(DEMO)
+        _, data = run_bazi(case)
+        pillars = [p["ganzhi"] for p in data["pillars"]]
+        self.assertEqual(pillars, ["庚辰", "戊寅", "戊戌", "丙辰"])
+
+    def test_tarot_is_reproducible(self):
+        case = load_case(DEMO)
+        _, first = run_tarot(case)
+        _, second = run_tarot(case)
+        self.assertEqual(first, second)
+        self.assertEqual(first["seed"], tarot_seed(case))
+
+    def test_time_factor_from_asked_at(self):
+        case = load_case(DEMO)
+        self.assertEqual(tarot_time_factor(case), "morning")
+
+
+class TestReport(unittest.TestCase):
+    def test_report_has_all_sections_and_disclaimer(self):
+        case = load_case(DEMO)
+        _, bazi = run_bazi(case)
+        _, tarot = run_tarot(case)
+        results = {
+            "bazi": {"ok": True, "duration_ms": 1, "data": bazi},
+            "tarot": {"ok": True, "duration_ms": 1, "data": tarot},
+            "qimen": {"ok": False, "skipped": True, "error": "test"},
+            "ziwei": {"ok": False, "skipped": True, "error": "test"},
+            "bazi_classic": {"ok": False, "skipped": True, "error": "test"},
+            "feixing": {"ok": False, "skipped": True, "error": "test"},
+        }
+        report = render_report(case, results, interpretation="测试解读。")
+        for heading in ("## 二、八字", "## 三、紫微斗数", "## 四、奇门遁甲", "## 五、塔罗", "## 八、综合解读"):
+            self.assertIn(heading, report)
+        self.assertIn("测试解读。", report)
+        self.assertIn("不构成医疗、法律、财务", report)
+        self.assertIn("庚辰", report)
+
+
+if __name__ == "__main__":
+    unittest.main()

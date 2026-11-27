@@ -20,14 +20,15 @@ description: |
 
 推荐牌阵：`single` 今日/简单问题；`three` 通用/关系/决策；`diamond` 卡住的决策；`moon` 月度周期；`horseshoe` 时间线；`celtic` 复杂局面。位置见 `references/spreads.md`。
 
-抽牌：
+抽牌（路径相对本 skill 根目录；若在 `ming/` 仓库根目录执行，用 `python3 tarot-skill/scripts/draw.py`）：
 ```bash
-python3 /Users/umu/.agents/skills/tarot/scripts/draw.py --spread three --question "<问题>"
+python3 scripts/draw.py --spread three --question "<问题>"
 ```
 复现同一次结果需同时带 `seed` 与 `time_factor`：
 ```bash
-python3 /Users/umu/.agents/skills/tarot/scripts/draw.py --spread three --seed 123 --time-factor night --question "<问题>"
+python3 scripts/draw.py --spread three --seed 123 --time-factor night --question "<问题>"
 ```
+脚本输出 JSON（seed/spread/cards），解读时按下方规则转述，不要改写抽牌结果。
 
 ## 解读
 

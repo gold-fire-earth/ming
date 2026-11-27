@@ -40,14 +40,21 @@ node Master-skill/bin/cli.mjs install --all
 
 样例输入在 `.tmp/`（qimen2.json 已跑过 2026-11-27 那张盘）。
 
+一条命令跑完整个案例（八字 × 2 + 奇门 + 紫微 + 塔罗，可选飞星）：
+
+```bash
+./.venv/bin/python pipeline/run_case.py cases/demo-001/case.json
+# 产物：cases/demo-001/outputs/*.json + report.md
+```
+
 ## 三、实测发现（别只看 README 宣传）
 
 1. **bazi-skill 最“名实相符”**：真·零依赖，四柱/大运/流年全脚本出，单测 11 个全过；classical-texts.md 是九本典籍的**规则摘要**（175 行），不是全本。
 2. **奇门/紫微是同批里工程味最重的**：输出 JSON 第一段就是 ruleset（换日规则、闰月规则、晚子时规则、大限虚岁），错也错得可审。代价是要装 lunar_python。
 3. **yinyuan 零脚本**：所谓“六大模式”全靠 SKILL.md + 5 个 references 驱动模型。它自己 README 写“娱乐为主”，这点诚实。
-4. **fengshui 体量最大也最像软件**：有 golden 用例、CI、三类子 skill（看宅 / 八字 / 城市五行）；3 个失败全在城市地图几何（缺 shapely），飞星 / 八宅 / 择日用例是过的。
+4. **fengshui 体量最大也最像软件**：有 golden 用例、CI、三类子 skill（看宅 / 八字 / 城市五行）；原先 3 个失败全在城市地图几何（缺 shapely），补上 shapely 后 **188 passed / 32 subtests** 全绿（含飞星 / 八宅 / 择日）。
 5. **tarot 宣传与 main 分支不符**：README 说 cards.md 有 “78 张牌义 ~1100 行”，实际该文件 7 行 / 533 B，只有“牌义纪律”。**78 张牌义由模型自身知识补**——这正是原文拿来对比 fengshui 的那种“靠嘴”。
-6. **Master-skill 是安装器不是知识库**：install 往 ~/.claude/skills/ 写 23 个 skill；引文要真能核到 CBETA，必须配 FOJIN_URL。
+6. **Master-skill 是安装器不是知识库**：install 往 ~/.claude/skills/ 写 23 个 skill；引文要真能核到 CBETA，必须配 FOJIN_URL。Python 测试要在仓库目录内、且 `PATH` 前置 `.venv/bin`（子进程调用 `python3`）才能跑全：**685 passed**。
 7. 许可：MIT（bazi / fengshui / tarot）、MIT+CC（Master-skill）；**Numerologist、yinyuan 无 license** → 别商用、别二次分发。
 
 ## 四、原文的三条判断标准（沿用，确实好用）
@@ -64,14 +71,37 @@ node Master-skill/bin/cli.mjs install --all
 ming/
 ├── README.md            # 本文件
 ├── reinstall.sh         # 一键重拉六个仓库（tarball，不需要 git 代理）
-├── .venv/               # 奇门 / 紫微 / 测试用（pip 装 lunar_python 等）
-├── .tmp/                # 样例输入输出
-└── <六个仓库>/           # 平铺，不改上游结构
+├── .venv/               # 运行 / 测试用（lunar_python、shapely、fastapi 等；已 gitignore）
+├── .tmp/                # 零散样例输入输出（已 gitignore）
+├── pipeline/            # 本地闭环：引擎调用 + 报告生成 + 测试
+├── cases/               # 案例（case.json / outputs / report.md）
+├── app/                 # 可视化界面：FastAPI + 静态前端
+└── <六个仓库>/           # 平铺，不改上游结构（仅改过 tarot 的路径引用）
 ```
 
-独立目录，不挂在笔记库 git 里；要版本管理就 `git init` 后自行决定哪些入库（建议 `.venv/`、`.tmp/` 忽略）。
+已 `git init` 并做首次提交（967 个文件）；`.venv/`、`.tmp/`、`__pycache__/`、`.pytest_cache/` 均忽略。上游仓库保持平铺，改动会在提交信息里注明。
 
-## 六、边界（写死，别越线）
+## 六、本地闭环（pipeline）
+
+目标：给定一份出生信息 + 一个问题，跑完确定性排盘，产出一份可复算、可归档的报告。
+
+- `pipeline/engines.py`：只拼命令行、收 JSON，不重写任何术数规则。每个引擎的 `ruleset` / `warnings` 原样带回。
+- `pipeline/report.py`：把 JSON 渲染成 Markdown（四柱、十二宫、九宫、牌阵），不生成吉凶结论。
+- `pipeline/run_case.py`：案例闭环入口；`interpretation.md` 存在时自动拼进「综合解读」。
+- `pipeline/tests/`：案例校验、四柱交叉校验、抽牌可复现、报告结构，7 个用例。
+
+口径优先级：脚本输出 > 模型解读。报告里每一节都能追到 `outputs/*.json`。
+
+### 可视化界面（WIP）
+
+`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、塔罗与飞星，报告可下载。前端打磨、姻缘接入、部署脚本留给后续。
+
+```bash
+./.venv/bin/python -m uvicorn app.main:app --port 8765
+# 打开 http://127.0.0.1:8765
+```
+
+## 七、边界（写死，别越线）
 
 - 术数结论**不进**求职 / 健康 / 财务 / 法律决策，只做复盘与自我对话。
 - 出生时间不确定（含真太阳时、早晚子时、闰月）＝ 结论无效，先问清再排。

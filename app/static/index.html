@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ming · 六术排盘：八字、紫微、奇门、塔罗、玄空飞星的本地确定性排盘与可视化。">
+  <title>ming · 六术排盘</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="orbs" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">命</span>
+      <span class="brand-text">ming<em>六术排盘</em></span>
+    </a>
+    <div class="top-actions">
+      <span class="health" id="health"><i class="dot"></i><span id="health-text">连接中</span></span>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换深浅色" title="切换深浅色">◐</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <p class="eyebrow">AI 术数 · 本地确定性排盘</p>
+      <h1>排盘交给脚本，<br><span>解读交给你。</span></h1>
+      <p class="lede">八字、紫微、奇门、塔罗、玄空飞星。先把可复算的盘摆出来，再谈倾向；吉凶不作保证，现实决策请找专业意见。</p>
+    </section>
+
+    <section class="workspace">
+      <aside class="panel form-panel">
+        <form id="case-form" autocomplete="off" novalidate>
+          <div class="panel-head">
+            <h2>起盘</h2>
+            <button type="button" class="link" id="load-demo">载入示例</button>
+          </div>
+
+          <fieldset>
+            <legend>对象</legend>
+            <div class="row two">
+              <label>称呼
+                <input name="name" type="text" placeholder="可选">
+              </label>
+              <label>性别
+                <select name="gender">
+                  <option value="男">男</option>
+                  <option value="女">女</option>
+                </select>
+              </label>
+            </div>
+            <label>阳历生日
+              <input name="date" type="date" required>
+            </label>
+            <div class="row two">
+              <label>出生时间
+                <input name="time" type="time">
+              </label>
+              <label>出生地
+                <input name="place" type="text" placeholder="如 湖北">
+              </label>
+            </div>
+            <p class="hint">时辰不确定可留空：只排三柱，紫微会拒绝。出生地仅作展示；填经度才按真太阳时排时柱。</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>所问之事</legend>
+            <label>问题
+              <textarea name="question" rows="3" required placeholder="例：年底前是否该全力转向半导体设备软件"></textarea>
+            </label>
+            <div class="row two">
+              <label>类型
+                <select name="qtype">
+                  <option>事业</option>
+                  <option>财运</option>
+                  <option>感情</option>
+                  <option>学业</option>
+                  <option>健康</option>
+                  <option>综合</option>
+                </select>
+              </label>
+              <label>问事时间
+                <input name="asked_at" type="datetime-local">
+              </label>
+            </div>
+          </fieldset>
+
+          <details class="fold" id="house-fold">
+            <summary>住宅风水（可选）</summary>
+            <div class="fold-body">
+              <div class="row two">
+                <label>朝向
+                  <input name="facing" type="text" placeholder="187 或 午">
+                </label>
+                <label>入住年份
+                  <input name="move_in_year" type="number" min="1900" max="2100" placeholder="2018">
+                </label>
+              </div>
+              <label class="check"><input type="checkbox" name="house_on"> 加入玄空飞星盘</label>
+            </div>
+          </details>
+
+          <details class="fold" id="partner-fold">
+            <summary>对象数据（姻缘，可选）</summary>
+            <div class="fold-body">
+              <div class="row two">
+                <label>对方性别
+                  <select name="partner_gender">
+                    <option value="女">女</option>
+                    <option value="男">男</option>
+                  </select>
+                </label>
+                <label>对方生日
+                  <input name="partner_date" type="date">
+                </label>
+              </div>
+              <label>对方出生时间
+                <input name="partner_time" type="time">
+              </label>
+              <p class="hint">姻缘目前是 prompt-only：只记录数据，不自动出结论。</p>
+            </div>
+          </details>
+
+          <fieldset class="engines">
+            <legend>流派</legend>
+            <div class="chips" id="engine-chips">
+              <label class="chip"><input type="checkbox" name="engine" value="bazi" checked><span>八字</span></label>
+              <label class="chip"><input type="checkbox" name="engine" value="ziwei" checked><span>紫微</span></label>
+              <label class="chip"><input type="checkbox" name="engine" value="qimen" checked><span>奇门</span></label>
+              <label class="chip"><input type="checkbox" name="engine" value="tarot" checked><span>塔罗</span></label>
+              <label class="chip"><input type="checkbox" name="engine" value="feixing"><span>飞星</span></label>
+            </div>
+            <p class="hint">飞星需要上方住宅信息；只勾选部分流派可加快出盘。</p>
+          </fieldset>
+
+          <button class="primary" type="submit" id="submit-btn">
+            <span class="btn-label">起 盘</span>
+            <span class="spinner" hidden></span>
+          </button>
+          <p class="form-error" id="form-error" hidden></p>
+        </form>
+      </aside>
+
+      <section class="result-panel panel" id="result-panel">
+        <div class="result-empty" id="result-empty">
+          <div class="compass" aria-hidden="true">
+            <span class="ring"></span>
+            <span class="needle"></span>
+            <span class="tick t1">子</span><span class="tick t2">午</span><span class="tick t3">卯</span><span class="tick t4">酉</span>
+          </div>
+          <h2>等待起盘</h2>
+          <p>填左侧信息，点「起盘」。盘面由本地脚本计算，结果可复算、可下载。</p>
+          <button type="button" class="ghost" id="empty-demo">用示例数据试一次</button>
+        </div>
+
+        <div class="result-content" id="result-content" hidden>
+          <div class="result-head">
+            <div class="result-title-wrap">
+              <p class="result-kicker" id="result-kicker">盘面</p>
+              <h2 id="result-title">—</h2>
+              <p class="result-meta" id="result-meta">—</p>
+            </div>
+            <div class="result-actions">
+              <button type="button" class="ghost" id="download-report">下载报告</button>
+            </div>
+          </div>
+          <nav class="tabs" id="tabs" role="tablist" aria-label="流派切换"></nav>
+          <div class="view" id="view" role="tabpanel"></div>
+        </div>
+
+        <div class="result-error" id="result-error" hidden>
+          <h2>起盘失败</h2>
+          <p id="result-error-text"></p>
+          <button type="button" class="ghost" id="retry-btn">重试</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>排盘脚本来自六个开源仓库；本界面只做编排与呈现。</p>
+    <p>传统文化研究与娱乐参考，不构成医疗、法律、财务或求职建议。</p>
+  </footer>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
