@@ -56,26 +56,16 @@
   background: transparent;
   color: var(--hero-seal);
   font-family: var(--font-seal);
-  font-size: 22px;
+  font-size: 26px;
   line-height: 1;
   padding-bottom: 2px;
 }
 
 .brand-name {
   font-family: var(--font-serif);
-  font-size: 18px;
-  letter-spacing: 0.08em;
+  font-size: 17px;
+  letter-spacing: 0.03em;
   color: var(--night-ink);
-}
-
-.brand-sub {
-  color: var(--night-muted);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  padding-left: 12px;
-  margin-left: 2px;
-  border-left: 1px solid var(--hero-line);
 }
 
 .top-actions {
@@ -195,12 +185,34 @@ body.is-sound .icon-btn .sound-on {
 
 .gate.is-lit .gate-art {
   opacity: 1;
-  filter: brightness(2.15) saturate(1.15);
+  filter: brightness(3) saturate(1.2);
   animation-play-state: paused;
 }
 
-.gate-orbit {
+.gate-orbit,
+.gate-stars {
   transform-origin: 1082px 360px;
+}
+
+.gate-orbit {
+  animation: dial-spin 30s linear infinite;
+  animation-play-state: paused;
+}
+
+.gate-stars {
+  animation: dial-spin 52s linear infinite;
+  animation-play-state: paused;
+}
+
+.gate.is-lit .gate-orbit,
+.gate.is-lit .gate-stars {
+  animation-play-state: running;
+}
+
+@keyframes dial-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes dial-breathe {
@@ -261,6 +273,20 @@ body.is-sound .icon-btn .sound-on {
   letter-spacing: 0.01em;
   color: var(--night-ink);
   text-wrap: balance;
+  animation: poem-breathe 8s ease-in-out infinite;
+}
+
+@keyframes poem-breathe {
+  0%,
+  100% {
+    color: #e6e0d3;
+    text-shadow: 0 0 0 rgba(155, 179, 166, 0);
+  }
+
+  50% {
+    color: #fffaf0;
+    text-shadow: 0 0 28px rgba(155, 179, 166, 0.22);
+  }
 }
 
 .gate-source {

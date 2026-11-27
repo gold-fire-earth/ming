@@ -38,6 +38,7 @@ export function drawHero(svg) {
   const random = mulberry32(20261127);
   const parts = [];
   const orbit = [];
+  const labels = [];
 
   for (let i = 0; i < 28; i++) {
     const deg = i * (360 / 28);
@@ -57,7 +58,7 @@ export function drawHero(svg) {
   const branches = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
   branches.forEach((name, index) => {
     const [x, y] = polar(cx, cy, 340, index * 30);
-    orbit.push(
+    labels.push(
       `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="var(--font-serif)" font-size="12" fill="var(--night-muted)" opacity="0.9">${name}</text>`
     );
   });
@@ -65,25 +66,27 @@ export function drawHero(svg) {
   // 一条细弧只做方位提示，不画成一个“神秘符号”
   orbit.push(`<path d="${arc(cx, cy, 300, -28, 38)}" fill="none" stroke="var(--gate-accent)" stroke-width="1.4" opacity="0.6"/>`);
   parts.push(`<g class="gate-orbit">${orbit.join('')}</g>`);
+  parts.push(labels.join(''));
 
   // 北极星：让盘心有“眼睛”
   parts.push(`<circle cx="${cx}" cy="${cy}" r="1.8" fill="var(--night-ink)" opacity="0.95"/>`);
   parts.push(`<circle cx="${cx}" cy="${cy}" r="13" fill="none" stroke="var(--hero-line)" stroke-width="0.7" opacity="0.75"/>`);
   parts.push(`<circle cx="${cx}" cy="${cy}" r="30" fill="none" stroke="var(--hero-line)" stroke-width="0.5" opacity="0.34"/>`);
 
+  const sky = [];
+
   // 北斗：只画一组真实星座，给“观星”一个落点
   const dipper = [[846, 148], [900, 120], [960, 164], [1018, 222], [1086, 202], [1152, 264], [1228, 242]];
   const dipperPath = dipper
     .map(([x, y], index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`)
     .join(' ');
-  parts.push(`<path d="${dipperPath}" fill="none" stroke="var(--hero-line)" stroke-width="0.9" opacity="0.42"/>`);
+  sky.push(`<path d="${dipperPath}" fill="none" stroke="var(--hero-line)" stroke-width="0.9" opacity="0.42"/>`);
   dipper.forEach(([x, y], index) => {
-    parts.push(
+    sky.push(
       `<circle cx="${x}" cy="${y}" r="${index % 3 === 0 ? 2.8 : 2.1}" fill="var(--night-ink)" opacity="0.95"/>`
     );
   });
 
-  const stars = [];
   for (let i = 0; i < 280; i++) {
     const angle = random() * TAU;
     const radius = 28 + Math.sqrt(random()) * 370;
@@ -94,12 +97,13 @@ export function drawHero(svg) {
     const opacity = 0.38 + random() * 0.57;
     const delay = (random() * 8).toFixed(2);
     const duration = (4 + random() * 5).toFixed(2);
-    stars.push(
+    sky.push(
       `<circle class="star" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="var(--night-ink)" opacity="${opacity.toFixed(2)}" style="--o:${opacity.toFixed(2)};animation-delay:${delay}s;animation-duration:${duration}s"/>`
     );
   }
 
-  svg.innerHTML = parts.join('') + stars.join('');
+  parts.push(`<g class="gate-stars">${sky.join('')}</g>`);
+  svg.innerHTML = parts.join('');
 }
 
 /** 起盘用的罗盘：24 刻、虚线圈、旋转弧、摆动指针。 */
