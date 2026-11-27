@@ -185,10 +185,13 @@ HTTPS 用 certbot：
 - [ ] journalctl -u ming 无 traceback
 - [ ] 服务器重启后服务自动起来（systemctl is-enabled ming）
 
-自动化冒烟（可选）：
+自动化冒烟（推荐每次部署后跑）：
 
-    curl -fsS https://<DOMAIN>/api/health >/dev/null && echo health-ok
-    curl -fsS 'https://<DOMAIN>/?demo=2&tab=ziwei' >/dev/null && echo page-ok
+    cd /opt/ming
+    bash deploy/smoke.sh
+    BASE_URL=https://<DOMAIN> bash deploy/smoke.sh
+
+脚本会检查 /api/health、demo-002、首页和一次 bazi+tarot 起盘；任何一步失败都会非零退出。
 
 ## 9. 更新与回滚
 

@@ -589,3 +589,4 @@ blockquote {
 /* 解读提示词 */
 .prompt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .prompt-pre { max-height: 68vh; }
+.result-actions { display: flex; flex-wrap: wrap; gap: 8px; }

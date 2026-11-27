@@ -91,7 +91,13 @@ function applyTheme(theme) {
 function initTheme() {
   let saved = null;
   try { saved = localStorage.getItem('ming-theme'); } catch (err) { /* ignore */ }
-  applyTheme(saved === 'dark' ? 'dark' : 'light');
+  const params = new URLSearchParams(window.location.search);
+  const forced = params.get('theme');
+  if (forced === 'dark' || forced === 'light') saved = forced;
+  if (saved !== 'dark' && saved !== 'light') {
+    saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  applyTheme(saved);
   document.getElementById('theme-toggle').addEventListener('click', function () {
     applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });
@@ -348,6 +354,18 @@ function renderView(key, failures) {
     return;
   }
   if (key === 'report') {
+    const toolbar = div('prompt-toolbar');
+    const copyButton = el('button', 'ghost', '复制 Markdown');
+    copyButton.type = 'button';
+    copyButton.addEventListener('click', function () { copyText(state.data.report || '', copyButton); });
+    const downloadButton = el('button', 'ghost', '下载 .md');
+    downloadButton.type = 'button';
+    downloadButton.addEventListener('click', function () {
+      downloadText(state.data.report || '', (state.data.case.id || 'ming-case') + '-report.md');
+    });
+    toolbar.appendChild(copyButton);
+    toolbar.appendChild(downloadButton);
+    view.appendChild(toolbar);
     const article = div('md');
     article.innerHTML = renderMarkdown(state.data.report || '');
     view.appendChild(article);
@@ -824,8 +842,8 @@ async function copyText(text, button) {
   }
 }
 
-function downloadText(text, filename) {
-  const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+function downloadText(text, filename, mime) {
+  const blob = new Blob([text], { type: (mime || 'text/markdown') + ';charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -1054,15 +1072,13 @@ function init() {
 
   document.getElementById('download-report').addEventListener('click', function () {
     if (!state.data) return;
-    const blob = new Blob([state.data.report], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = (state.data.case.id || 'ming-case') + '-report.md';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadText(state.data.report || '', (state.data.case.id || 'ming-case') + '-report.md');
+  });
+
+  document.getElementById('download-case').addEventListener('click', function () {
+    if (!state.data) return;
+    downloadText(JSON.stringify(state.data.case, null, 2),
+      (state.data.case.id || 'ming-case') + '.json', 'application/json');
   });
 
   // 可分享的演示链接：/?demo=1 或 /?demo=2 自动载入示例并起盘。
