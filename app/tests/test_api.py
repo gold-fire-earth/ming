@@ -41,6 +41,8 @@ class TestHealthAndDemo(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertTrue(body["ok"])
+        self.assertTrue(body["ready"])
+        self.assertTrue(body["checks"]["bazi"])
         self.assertIn("yinyuan", body["engines"])
 
     def test_demo_case(self):

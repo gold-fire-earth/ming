@@ -108,7 +108,8 @@ async function checkHealth() {
   const text = document.getElementById('health-text');
   try {
     const response = await fetch('/api/health');
-    if (!response.ok) throw new Error('bad');
+    const body = await response.json();
+    if (!response.ok || !body.ready) throw new Error('bad');
     health.classList.add('ok');
     text.textContent = '引擎就绪';
   } catch (err) {

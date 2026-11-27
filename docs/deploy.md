@@ -105,7 +105,7 @@ bootstrap.sh 会：
 
     curl -s http://127.0.0.1:8765/api/health
 
-期望返回 ok=true 与 engines 列表。
+期望返回 ok=true、ready=true、checks 全为 true，以及 engines 列表。ready=false 说明 rsync 漏了某个仓库目录。
 
 再打一次真实请求：
 
@@ -175,7 +175,7 @@ HTTPS 用 certbot：
 
 按顺序打勾：
 
-- [ ] curl -s https://<DOMAIN>/api/health 返回 ok=true
+- [ ] curl -s https://<DOMAIN>/api/health 返回 ready=true（checks 全 true）
 - [ ] 首页 https://<DOMAIN>/ 能打开
 - [ ] https://<DOMAIN>/?demo=1 能出五术
 - [ ] https://<DOMAIN>/?demo=2&tab=ziwei 能出六术（姻缘 + 飞星）

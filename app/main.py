@@ -164,10 +164,27 @@ def _public_results(results: dict[str, Any]) -> dict[str, Any]:
 # --------------------------------------------------------------------------- #
 
 
+REQUIRED_SCRIPTS = {
+    "bazi_classic": "bazi-skill/scripts/pai_pan.py",
+    "bazi": "fengshui.skill/skills/bazi-mingli/scripts/bazi.py",
+    "feixing": "fengshui.skill/skills/fengshui-master/scripts/fengshui.py",
+    "qimen": "Numerologist_skills/qimen-dunjia/scripts/qimen_cli.py",
+    "ziwei": "Numerologist_skills/ziwei-doushu/scripts/ziwei_cli.py",
+    "tarot": "tarot-skill/scripts/draw.py",
+    "yinyuan_ref": "yinyuan-skills/references/zodiac-compatibility.md",
+}
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
+    checks = {
+        name: (ROOT / relative).exists()
+        for name, relative in REQUIRED_SCRIPTS.items()
+    }
     return {
         "ok": True,
+        "ready": all(checks.values()),
+        "checks": checks,
         "app": "ming",
         "version": app.version,
         "engines": list(ALL_ENGINES),

@@ -6,7 +6,7 @@ set -euo pipefail
 BASE="${BASE_URL:-http://127.0.0.1:8765}"
 
 echo "→ health $BASE"
-curl -fsS "$BASE/api/health" | grep -q '"ok":true'
+curl -fsS "$BASE/api/health" | grep -q '"ready":true'
 
 echo "→ demo-002 case"
 curl -fsS "$BASE/api/demo?case=demo-002" | grep -q '"id":"demo-002"'
