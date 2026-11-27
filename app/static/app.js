@@ -60,6 +60,7 @@ let gateIndex = 0;
 
 function paintGateLine(index, animate) {
   const title = $('#gate-title');
+  const poem = $('#gate-poem');
   if (!title) return;
   const [first, second, source] = GATE_LINES[index % GATE_LINES.length];
   const apply = () => {
@@ -67,15 +68,15 @@ function paintGateLine(index, animate) {
     const sourceNode = $('#gate-source');
     if (sourceNode) sourceNode.textContent = source;
   };
-  if (!animate) {
+  if (!animate || !poem) {
     apply();
     return;
   }
-  title.classList.add('is-out');
+  poem.classList.add('is-out');
   window.setTimeout(() => {
     apply();
-    title.classList.remove('is-out');
-  }, 420);
+    poem.classList.remove('is-out');
+  }, 720);
 }
 
 /* 光标本身是光源：跟随指针，点下时把星野点亮 */

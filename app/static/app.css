@@ -264,6 +264,16 @@ body.is-sound .icon-btn .sound-on {
   color: var(--night-muted);
 }
 
+.gate-poem {
+  transition: opacity 760ms var(--glide), transform 760ms var(--glide), filter 760ms var(--glide);
+}
+
+.gate-poem.is-out {
+  opacity: 0;
+  transform: translateY(12px);
+  filter: blur(2px);
+}
+
 .gate-title {
   margin: 0;
   font-family: var(--font-display);
@@ -279,38 +289,40 @@ body.is-sound .icon-btn .sound-on {
 @keyframes poem-breathe {
   0%,
   100% {
-    color: #e6e0d3;
+    color: #ddd6c7;
     text-shadow: 0 0 0 rgba(155, 179, 166, 0);
   }
 
   50% {
     color: #fffaf0;
-    text-shadow: 0 0 28px rgba(155, 179, 166, 0.22);
+    text-shadow: 0 0 32px rgba(155, 179, 166, 0.28), 0 0 80px rgba(155, 179, 166, 0.08);
   }
 }
 
 .gate-source {
+  min-height: 1.6em;
   margin: 18px 0 0;
   font-family: var(--font-serif);
   font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--night-muted);
+  animation: source-breathe 8s ease-in-out infinite;
+}
+
+@keyframes source-breathe {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
 }
 
 .gate-title span {
   display: block;
   white-space: nowrap;
-  transition: opacity 520ms var(--glide), transform 520ms var(--glide);
-}
-
-.gate-title em {
-  font-style: normal;
-  color: var(--gate-accent);
-}
-
-.gate-title.is-out span {
-  opacity: 0;
-  transform: translateY(10px);
 }
 
 .gate-cta {
