@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from pipeline.engines import run_engines  # noqa: E402
+from pipeline.prompt import build_prompt  # noqa: E402
 from pipeline.report import render_report  # noqa: E402
 
 
@@ -109,9 +110,13 @@ def main(argv: list[str] | None = None) -> int:
     report_path = case_dir / "report.md"
     report_path.write_text(report, encoding="utf-8")
 
+    prompt_path = case_dir / "prompt.md"
+    prompt_path.write_text(build_prompt(case, results), encoding="utf-8")
+
     summary = {
         "case": case["id"],
         "report": str(report_path.relative_to(ROOT)),
+        "prompt": str(prompt_path.relative_to(ROOT)),
         "engines": {
             name: {
                 "ok": item.get("ok", False),

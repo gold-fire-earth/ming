@@ -15,6 +15,7 @@ cases/<id>/
 │   ├── feixing.json   # 仅提供 house 时
 │   ├── yinyuan.json   # 仅提供 partner 时
 │   └── results.json   # 引擎状态 + 命令 + 耗时
+├── prompt.md          # 给外部 LLM 的解读提示词（自动生成）
 └── report.md          # 可读报告（自动生成）
 ```
 

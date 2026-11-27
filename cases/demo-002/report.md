@@ -1,6 +1,6 @@
 # 案例报告 · 示例案例 · 姻缘与住宅（虚构数据）
 
-> 案例 ID：demo-002 · 生成时间：2026-11-27 08:50:35 +0800
+> 案例 ID：demo-002 · 生成时间：2026-11-27 09:00:10 +0800
 > 本报告由确定性排盘脚本 + 模型解读组成，属于传统文化研究与娱乐参考；排盘结果可复算，吉凶判断不可证。不构成医疗、法律、财务、求职等现实决策依据。出生时间不确定（真太阳时、早晚子时、闰月）时，结论无效。
 
 ## 一、案例
@@ -305,10 +305,10 @@ seed：436625 · time_factor：morning · 牌阵：三牌阵
 
 | 引擎 | 耗时 | 状态 | 错误 |
 |---|---|---|---|
-| bazi | 40 ms | OK | — |
-| bazi_classic | 29 ms | OK | — |
-| qimen | 38 ms | OK | — |
-| ziwei | 35 ms | OK | — |
-| tarot | 27 ms | OK | — |
-| feixing | 34 ms | OK | — |
-| yinyuan | 6 ms | OK | — |
+| bazi | 44 ms | OK | — |
+| bazi_classic | 33 ms | OK | — |
+| qimen | 42 ms | OK | — |
+| ziwei | 63 ms | OK | — |
+| tarot | 32 ms | OK | — |
+| feixing | 41 ms | OK | — |
+| yinyuan | 7 ms | OK | — |

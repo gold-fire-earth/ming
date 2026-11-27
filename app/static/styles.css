@@ -586,3 +586,6 @@ blockquote {
   0%, 100% { opacity: 0.25; transform: scaleX(0.6); }
   50% { opacity: 1; transform: scaleX(1); }
 }
+/* 解读提示词 */
+.prompt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.prompt-pre { max-height: 68vh; }

@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from pipeline.engines import run_engines
+from pipeline.prompt import build_prompt
 from pipeline.report import render_report
 from pipeline.run_case import CaseError, validate_case
 
@@ -207,6 +208,7 @@ def run_case(payload: CasePayload) -> dict[str, Any]:
         "case": case,
         "results": _public_results(results),
         "report": report,
+        "prompt": build_prompt(case, results),
         "generated_at": datetime.now(CST).isoformat(timespec="seconds"),
     }
 

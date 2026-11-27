@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from pipeline.engines import run_bazi, run_tarot, run_yinyuan, tarot_seed, tarot_time_factor  # noqa: E402
+from pipeline.prompt import build_prompt  # noqa: E402
 from pipeline.report import render_report  # noqa: E402
 from pipeline.run_case import CaseError, load_case, validate_case  # noqa: E402
 from pipeline.yinyuan import analyze, pair_notes, relation_detail, relation_label, zodiac_for_date  # noqa: E402
@@ -91,6 +92,25 @@ class TestYinyuan(unittest.TestCase):
         case = load_case(DEMO)
         with self.assertRaises(ValueError):
             analyze(case)
+
+
+class TestPrompt(unittest.TestCase):
+    def test_prompt_has_boundaries_and_facts(self):
+        case = load_case(DEMO)
+        _, bazi = run_bazi(case)
+        _, tarot = run_tarot(case)
+        results = {
+            "bazi": {"ok": True, "data": bazi},
+            "tarot": {"ok": True, "data": tarot},
+            "ziwei": {"ok": False, "skipped": True},
+        }
+        prompt = build_prompt(case, results)
+        self.assertIn("不要重新排盘", prompt)
+        self.assertIn("健康、法律、财务、求职", prompt)
+        self.assertIn("庚辰", prompt)
+        self.assertIn("硬性规则", prompt)
+        self.assertNotIn("/Users/", prompt)
+        self.assertNotIn("duration_ms", prompt)
 
 
 class TestReport(unittest.TestCase):

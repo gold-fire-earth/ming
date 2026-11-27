@@ -277,10 +277,10 @@ function renderResults(data) {
     ' · ' + okCount + ' 个流派出盘 · ' + (caseData.id || '');
 
   const requested = new URLSearchParams(window.location.search).get('tab');
-  const validKeys = available.map(function (pair) { return pair[0]; }).concat(['report']);
+  const validKeys = available.map(function (pair) { return pair[0]; }).concat(['prompt', 'report']);
   const initialKey = validKeys.indexOf(requested) >= 0 ? requested : available[0][0];
 
-  const allTabs = available.concat([['report', '报告']]);
+  const allTabs = available.concat([['prompt', '解读'], ['report', '报告']]);
   tabs.innerHTML = '';
   allTabs.forEach(function (pair) {
     const isActive = pair[0] === initialKey;
@@ -328,6 +328,24 @@ function renderView(key, failures) {
       return name + '（' + (state.data.results[name].error || '').split(String.fromCharCode(10))[0] + '）';
     }).join('；');
     view.appendChild(note);
+  }
+  if (key === 'prompt') {
+    const prompt = state.data.prompt || '';
+    const toolbar = div('prompt-toolbar');
+    const copyButton = el('button', 'ghost', '复制提示词');
+    copyButton.type = 'button';
+    copyButton.addEventListener('click', function () { copyText(prompt, copyButton); });
+    const downloadButton = el('button', 'ghost', '下载 .md');
+    downloadButton.type = 'button';
+    downloadButton.addEventListener('click', function () {
+      downloadText(prompt, (state.data.case.id || 'ming-case') + '-prompt.md');
+    });
+    toolbar.appendChild(copyButton);
+    toolbar.appendChild(downloadButton);
+    toolbar.appendChild(el('span', 'subtle', '把这段交给任意 LLM；它只读盘面，不重新排盘。'));
+    view.appendChild(toolbar);
+    view.appendChild(el('pre', 'report-pre prompt-pre', prompt));
+    return;
   }
   if (key === 'report') {
     const article = div('md');
@@ -778,6 +796,44 @@ function renderYinyuan(d) {
 
   root.appendChild(div('subtle', (d.disclaimer || '') + ' 来源：' + (d.source || '')));
   view.appendChild(root);
+}
+
+/* ------------------------------------------------------------------ */
+/* 剪贴板与下载                                                        */
+/* ------------------------------------------------------------------ */
+
+async function copyText(text, button) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      document.body.removeChild(area);
+    }
+    const original = button.textContent;
+    button.textContent = '已复制';
+    setTimeout(function () { button.textContent = original; }, 1600);
+  } catch (err) {
+    button.textContent = '复制失败';
+  }
+}
+
+function downloadText(text, filename) {
+  const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 /* ------------------------------------------------------------------ */

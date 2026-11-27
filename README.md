@@ -88,6 +88,7 @@ ming/
 - `pipeline/engines.py`：只拼命令行、收 JSON，不重写任何术数规则。每个引擎的 `ruleset` / `warnings` 原样带回。
 - `pipeline/report.py`：把 JSON 渲染成 Markdown（四柱、十二宫、九宫、飞星、生肖、牌阵），不生成吉凶结论。
 - `pipeline/yinyuan.py`：姻缘只做可确定性的生肖层——直接解析 `yinyuan-skills/references/zodiac-compatibility.md` 的 12×12 速查表，并摘录原文配对解读；不重写规则。
+- `pipeline/prompt.py`：把盘面压成只含事实的 JSON，套上边界与输出结构，生成可粘贴给任意 LLM 的解读提示词；不预置吉凶结论。
 - `pipeline/run_case.py`：案例闭环入口；`interpretation.md` 存在时自动拼进「综合解读」，每个引擎的原始输出单独落盘。
 - `pipeline/tests/`：案例校验、四柱交叉校验、抽牌可复现、生肖矩阵、报告结构，12 个用例。
 
@@ -97,7 +98,7 @@ ming/
 
 ### 可视化界面（WIP）
 
-`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、塔罗、飞星与姻缘；报告 tab 用安全 Markdown 渲染（先转义再拼结构）；390px 移动端用 CDP 实测 `scrollWidth=390`，无横向溢出。部署脚本、解读生成留给后续。
+`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、塔罗、飞星与姻缘；报告 tab 用安全 Markdown 渲染（先转义再拼结构）；「解读」tab 可复制/下载解读提示词；390px 移动端用 CDP 实测 `scrollWidth=390`，无横向溢出。部署脚本、在线 LLM 调用留给后续。
 
 ```bash
 ./.venv/bin/python -m uvicorn app.main:app --port 8765

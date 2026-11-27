@@ -430,7 +430,7 @@ def render_report(
         lines.append(interpretation.strip())
     else:
         lines.append(
-            "> 尚未生成解读。把本报告交给模型，按各体系 SKILL.md 的边界撰写，"
+            "> 尚未生成解读。可到「解读」页复制提示词交给任意 LLM，"
             "或在案例目录放 interpretation.md 后重跑。"
         )
 
