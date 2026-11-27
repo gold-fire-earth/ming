@@ -25,7 +25,7 @@
 cd ~/code/mine/ming
 
 # 02 八字（零依赖，首选）
-python3 bazi-skill/scripts/pai_pan.py --solar 2000-02-10 --hour 08:30 --sex 男 --place 湖北
+python3 bazi-skill/scripts/pai_pan.py --solar 1998-03-04 --hour 08:30 --sex 男 --place 浙江
 
 # 06 塔罗（seed + time_factor 可复现同一次抽牌）
 python3 tarot-skill/scripts/draw.py --spread three --question "问题"
@@ -34,7 +34,7 @@ python3 tarot-skill/scripts/draw.py --spread three --question "问题"
 ./.venv/bin/python Numerologist_skills/qimen-dunjia/scripts/qimen_cli.py --input in.json --output out.json
 #   in: {"time_input":{"year":2026,"month":11,"day":27,"hour":10,"minute":20},"question_type":"事业"}
 ./.venv/bin/python Numerologist_skills/ziwei-doushu/scripts/ziwei_cli.py --input in.json --output out.json
-#   in: {"birth_time":"2000-02-10 08:30","gender":"男","query_year":2026}
+#   in: {"birth_time":"1998-03-04 08:30","gender":"男","query_year":2026}
 
 # 04 佛学（安装到 ~/.claude/skills/）
 node Master-skill/bin/cli.mjs list
@@ -46,8 +46,8 @@ node Master-skill/bin/cli.mjs install --all
 一条命令跑完整个案例（八字 × 2 + 奇门 + 紫微 + 塔罗，可选飞星）：
 
 ```bash
-./.venv/bin/python pipeline/run_case.py cases/demo-001/case.json
-# 产物：cases/demo-001/outputs/*.json + report.md
+./.venv/bin/python pipeline/run_case.py cases/demo-002/case.json
+# 产物：cases/demo-002/outputs/*.json + report.md
 ```
 
 ## 三、实测发现（别只看 README 宣传）
@@ -102,7 +102,7 @@ ming/
 - `pipeline/tests/`：案例校验、四柱交叉校验、六爻可复现、抽牌可复现、生肖矩阵、提示词边界、报告结构，15 个用例。
 - `app/tests/`：健康检查、demo 路径、路径穿越、起盘字段、校验、时区、LLM 配置（config.env 解析 / 环境变量覆盖 / 占位符 / HTTP mock），27 个用例。
 
-现有案例：`demo-001`（八字/紫微/奇门/六爻/塔罗）、`demo-002`（七术全开：再加虚构对象与住宅，生肖三合 + 双星到向）、`me-001`（本人正式案例：八字 + 紫微 + 六爻）。
+现有示例：`demo-003`（王麻子，1998-03-04 08:30，五术）、`demo-002`（七术全开：虚构住宅与对方，生肖三合 + 双星到向）。私案 `me-001` 只留本地，不作为前端示例。
 
 口径优先级：脚本输出 > 模型解读。报告里每一节都能追到 `outputs/*.json`。
 
@@ -117,6 +117,9 @@ ming/
 - **主动作**：不是「进入工作台」实底按钮，而是文绉绉的文字链接「推门入盘」；点击任意处也可进入。
 - **入场**：指针光斑、点击点亮、三层光环、星野提亮后切页；深链 `?demo=` / `?tab=` 跳过门页，`?enter=1` 重看入场；prefers-reduced-motion 直落。
 - **环境音**：右上角喇叭开关（默认关，localStorage 记忆），WebAudio 现场合成，无音频文件。
+- **工作台**：左右两栏等高；左侧按「对象 → 流派 → 所问 / 住宅 / 对方」分步，步页按所选流派条件出现（例如只选八字就只有两步）；右侧详批在栏内滚动，整页不再滚动。
+- **输入**：字段改成细线底栏 + 宋体；性别用「男 / 女」分段选择，不再弹原生下拉；「看示例」加载虚构的 demo-003（王麻子，1998-03-04 08:30，明天世界能变好吗）。
+- **结果头**：去掉 demo-001「盘」方印与四角短线，改成小号 CASE 编号 + 细线，标题回到主体。
 - **起盘仪式**：布盘 → 定局 → 观象 → 起运四步，最少 1.1 秒再落盘。
 - **流派选择**：默认全不选；「常用五术 / 全选 / 清空」，选择记在 localStorage。
 - **七术图形**：八字四柱竖向盘 + 五行双环 + 大运轴；紫微 4×4 十二宫，点宫切换三方四正；奇门洛书九宫四层；飞星山向运三数盘；六爻本卦/变卦线绘（动爻朱砂、世应、六神六亲纳甲对齐）；塔罗自绘牌框；姻缘双生肖印 + 关系线。每张图配可见 `<details>` 数据表兜底。
@@ -142,7 +145,7 @@ cd ~/code/mine/ming
 > 直接当脚本跑会报 `attempted relative import`。必须从项目根目录、用 `.venv` 里的解释器启动。
 
 ```bash
-# 演示：/?demo=1（八字/紫微/奇门/六爻/塔罗）  /?demo=2（再加飞星与姻缘）
+# 演示：/?demo=1（王麻子 · 五术）  /?demo=2（七术全开）
 # 深链：&tab=liuyao / &tab=yinyuan / &tab=feixing / &tab=prompt / &tab=report
 ```
 

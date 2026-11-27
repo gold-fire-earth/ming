@@ -74,100 +74,114 @@
     <aside class="panel form-panel" id="start">
       <div class="panel-head">
         <h2>起盘</h2>
-        <button type="button" class="link-btn" id="load-demo">填入示例</button>
+        <button type="button" class="link-btn" id="load-demo">看示例</button>
       </div>
 
       <form id="case-form" novalidate>
 
-        <fieldset class="fieldset">
-          <legend><b>一</b>对象</legend>
+        <nav class="step-rail" id="step-rail" aria-label="起盘步骤"></nav>
 
-          <div class="row two">
-            <div class="field">
-              <label for="name">姓名</label>
-              <input id="name" name="name" type="text" autocomplete="off" placeholder="可留空">
-            </div>
-            <div class="field">
-              <label for="gender">性别</label>
-              <select id="gender" name="gender">
-                <option value="男">男</option>
-                <option value="女">女</option>
-              </select>
-            </div>
-          </div>
+        <div class="step-pages" id="step-pages">
 
-          <div class="row two">
-            <div class="field">
-              <label for="date">阳历生日</label>
-              <input id="date" name="date" type="date" required>
-            </div>
-            <div class="field">
-              <label for="time">出生时间</label>
-              <input id="time" name="time" type="time">
-            </div>
-          </div>
+          <section class="step-page" data-step="subject">
+            <fieldset class="fieldset">
+              <legend>对象</legend>
 
-          <div class="field">
-            <label for="place">出生地</label>
-            <input id="place" name="place" type="text" autocomplete="off" placeholder="省市即可，如 浙江 杭州">
-          </div>
+              <div class="row two">
+                <div class="field">
+                  <label for="name">姓名</label>
+                  <input id="name" name="name" type="text" autocomplete="off" placeholder="可留空">
+                </div>
+                <div class="field">
+                  <span class="field-label">性别</span>
+                  <div class="segmented" role="radiogroup" aria-label="性别">
+                    <label><input type="radio" name="gender" value="男" checked><span>男</span></label>
+                    <label><input type="radio" name="gender" value="女"><span>女</span></label>
+                  </div>
+                </div>
+              </div>
 
-          <p class="hint">时间不确定就先留空：只排三柱，紫微会报缺时辰。出生地只作记录，真太阳时需另填经度。</p>
-        </fieldset>
+              <div class="row two">
+                <div class="field">
+                  <label for="date">阳历生日</label>
+                  <input id="date" name="date" type="date" required>
+                </div>
+                <div class="field">
+                  <label for="time">出生时间</label>
+                  <input id="time" name="time" type="time">
+                </div>
+              </div>
 
-        <fieldset class="fieldset">
-          <legend><b>二</b>所问</legend>
+              <div class="field">
+                <label for="place">出生地</label>
+                <input id="place" name="place" type="text" autocomplete="off" placeholder="省市即可，如 浙江 杭州">
+              </div>
 
-          <div class="field">
-            <label for="question">想问的事</label>
-            <textarea id="question" name="question" required placeholder="一句话写清：眼下在纠结什么，想看清哪一段。"></textarea>
-          </div>
+              <p class="hint">时间不确定就先留空：只排三柱，紫微会报缺时辰。出生地只作记录，真太阳时需另填经度。</p>
+            </fieldset>
+          </section>
 
-          <div class="row two">
-            <div class="field">
-              <label for="qtype">类型</label>
-              <select id="qtype" name="qtype">
-                <option value="综合">综合</option>
-                <option value="事业">事业</option>
-                <option value="感情">感情</option>
-                <option value="财运">财运</option>
-                <option value="学业">学业</option>
-                <option value="健康">健康</option>
-                <option value="出行">出行</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="asked_at">起问时间</label>
-              <input id="asked_at" name="asked_at" type="datetime-local">
-            </div>
-          </div>
-        </fieldset>
+          <section class="step-page" data-step="engines">
+            <fieldset class="fieldset">
+              <legend>流派</legend>
 
-        <fieldset class="fieldset">
-          <legend><b>三</b>流派</legend>
+              <div class="engine-top">
+                <span class="hint">可多选；下一步只出现对应流派需要的页</span>
+                <div class="engine-quick">
+                  <button type="button" class="mini" data-preset="common">常用五术</button>
+                  <button type="button" class="mini" data-preset="all">全选</button>
+                  <button type="button" class="mini" data-preset="none">清空</button>
+                </div>
+              </div>
 
-          <div class="engine-top">
-            <span class="hint">可多选，只勾你想算的</span>
-            <div class="engine-quick">
-              <button type="button" class="mini" data-preset="common">常用五术</button>
-              <button type="button" class="mini" data-preset="all">全选</button>
-              <button type="button" class="mini" data-preset="none">清空</button>
-            </div>
-          </div>
+              <div class="engine-grid" id="engine-grid">
+                <label class="engine"><input type="checkbox" name="engine" value="bazi"><span class="engine-name">八字</span><span class="engine-sub">四柱 · 大运</span></label>
+                <label class="engine"><input type="checkbox" name="engine" value="ziwei"><span class="engine-name">紫微</span><span class="engine-sub">斗数 · 十二宫</span></label>
+                <label class="engine"><input type="checkbox" name="engine" value="qimen"><span class="engine-name">奇门</span><span class="engine-sub">遁甲 · 九宫</span></label>
+                <label class="engine"><input type="checkbox" name="engine" value="liuyao"><span class="engine-name">六爻</span><span class="engine-sub">纳甲 · 本卦变卦</span></label>
+                <label class="engine"><input type="checkbox" name="engine" value="tarot"><span class="engine-name">塔罗</span><span class="engine-sub">三牌 · 可复现</span></label>
+                <label class="engine"><input type="checkbox" name="engine" value="feixing"><span class="engine-name">飞星</span><span class="engine-sub">玄空 · 山向</span></label>
+                <label class="engine"><input type="checkbox" name="engine" value="yinyuan"><span class="engine-name">姻缘</span><span class="engine-sub">生肖 · 配对</span></label>
+              </div>
+            </fieldset>
+          </section>
 
-          <div class="engine-grid" id="engine-grid">
-            <label class="engine"><input type="checkbox" name="engine" value="bazi"><span class="engine-name">八字</span><span class="engine-sub">四柱 · 大运</span></label>
-            <label class="engine"><input type="checkbox" name="engine" value="ziwei"><span class="engine-name">紫微</span><span class="engine-sub">斗数 · 十二宫</span></label>
-            <label class="engine"><input type="checkbox" name="engine" value="qimen"><span class="engine-name">奇门</span><span class="engine-sub">遁甲 · 九宫</span></label>
-            <label class="engine"><input type="checkbox" name="engine" value="liuyao"><span class="engine-name">六爻</span><span class="engine-sub">纳甲 · 本卦变卦</span></label>
-            <label class="engine"><input type="checkbox" name="engine" value="tarot"><span class="engine-name">塔罗</span><span class="engine-sub">三牌 · 可复现</span></label>
-            <label class="engine"><input type="checkbox" name="engine" value="feixing"><span class="engine-name">飞星</span><span class="engine-sub">玄空 · 山向</span></label>
-            <label class="engine"><input type="checkbox" name="engine" value="yinyuan"><span class="engine-name">姻缘</span><span class="engine-sub">生肖 · 配对</span></label>
-          </div>
+          <section class="step-page" data-step="question">
+            <fieldset class="fieldset">
+              <legend>所问</legend>
 
-          <details class="fold" id="house-fold">
-            <summary>住宅（飞星用）</summary>
-            <div class="fold-body">
+              <div class="field">
+                <label for="question">想问的事</label>
+                <textarea id="question" name="question" placeholder="一句话写清：眼下在纠结什么，想看清哪一段。"></textarea>
+              </div>
+
+              <div class="row two">
+                <div class="field">
+                  <label for="qtype">类型</label>
+                  <select id="qtype" name="qtype">
+                    <option value="综合">综合</option>
+                    <option value="事业">事业</option>
+                    <option value="感情">感情</option>
+                    <option value="财运">财运</option>
+                    <option value="学业">学业</option>
+                    <option value="健康">健康</option>
+                    <option value="出行">出行</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="asked_at">起问时间</label>
+                  <input id="asked_at" name="asked_at" type="datetime-local">
+                </div>
+              </div>
+
+              <p class="hint">奇门、六爻、塔罗会用到起问时间；八字、紫微只看生辰。</p>
+            </fieldset>
+          </section>
+
+          <section class="step-page" data-step="house">
+            <fieldset class="fieldset">
+              <legend>住宅</legend>
+
               <div class="row two">
                 <div class="field">
                   <label for="facing">向首</label>
@@ -178,43 +192,51 @@
                   <input id="move_in_year" name="move_in_year" type="number" min="1900" max="2100" placeholder="2018">
                 </div>
               </div>
-              <label class="check">
-                <input id="house_on" name="house_on" type="checkbox">
-                本次排飞星
-              </label>
-            </div>
-          </details>
 
-          <details class="fold" id="partner-fold">
-            <summary>对方（姻缘用）</summary>
-            <div class="fold-body">
+              <p class="hint">飞星需要向首与入住年份；只记录住宅，不涉及具体地址。</p>
+            </fieldset>
+          </section>
+
+          <section class="step-page" data-step="partner">
+            <fieldset class="fieldset">
+              <legend>对方</legend>
+
               <div class="row two">
                 <div class="field">
-                  <label for="partner_gender">性别</label>
-                  <select id="partner_gender" name="partner_gender">
-                    <option value="女">女</option>
-                    <option value="男">男</option>
-                  </select>
+                  <span class="field-label">性别</span>
+                  <div class="segmented" role="radiogroup" aria-label="对方性别">
+                    <label><input type="radio" name="partner_gender" value="女" checked><span>女</span></label>
+                    <label><input type="radio" name="partner_gender" value="男"><span>男</span></label>
+                  </div>
                 </div>
                 <div class="field">
                   <label for="partner_date">生日</label>
                   <input id="partner_date" name="partner_date" type="date">
                 </div>
               </div>
+
               <div class="field">
                 <label for="partner_time">出生时间</label>
                 <input id="partner_time" name="partner_time" type="time">
               </div>
-              <p class="hint">生肖按农历年取，只作速查表配对，不代替八字合婚。</p>
-            </div>
-          </details>
 
-          <button class="primary" id="submit-btn" type="submit">
-            <span class="btn-label">起 盘</span>
-            <span class="spinner" hidden></span>
-          </button>
+              <p class="hint">生肖按农历年取，只作速查表配对，不代替八字合婚。</p>
+            </fieldset>
+          </section>
+
+        </div>
+
+        <div class="step-footer">
+          <p class="step-hint" id="step-hint" aria-live="polite"></p>
+          <div class="step-actions">
+            <button type="button" class="ghost" id="step-back">上一步</button>
+            <button class="primary" id="submit-btn" type="submit">
+              <span class="btn-label">下一步</span>
+              <span class="spinner" hidden></span>
+            </button>
+          </div>
           <p class="form-error" id="form-error" role="alert" hidden></p>
-        </fieldset>
+        </div>
 
       </form>
     </aside>
@@ -270,20 +292,23 @@
           </svg>
 
           <h2>填左侧，起一张盘</h2>
-          <p class="empty-lede">盘面全部在本地由脚本算出，通常不到一秒。先看盘，再决定要不要让模型写解读。</p>
+          <p class="empty-lede">盘面全部由本地脚本算出，可复算。先看盘，再决定要不要让模型写解读。</p>
           <ul class="empty-facts">
             <li>七术各自独立，可只勾其中一两个</li>
             <li>同一份例子每次得到同一张盘，可复算</li>
             <li>报告与案例 JSON 都能下载归档</li>
           </ul>
-          <button type="button" class="ghost" id="empty-demo">用示例跑一遍</button>
+          <button type="button" class="ghost" id="empty-demo">看一张示例盘</button>
         </div>
       </div>
 
       <div class="result-content" id="result-content" hidden>
         <div class="result-head">
           <div class="result-head-main">
-            <div class="result-kicker"><span id="result-kicker"></span><i class="result-seal" id="result-seal" aria-hidden="true">盘</i></div>
+            <div class="result-kicker">
+              <span id="result-kicker"></span>
+              <span class="result-kicker-rule" aria-hidden="true"></span>
+            </div>
             <h2 class="result-title" id="result-title"></h2>
             <p class="result-meta" id="result-meta"></p>
           </div>

@@ -44,6 +44,8 @@ const form = $('#case-form');
 const tabs = $('#tabs');
 const view = $('#view');
 const submitBtn = $('#submit-btn');
+const stepRail = $('#step-rail');
+const stepBack = $('#step-back');
 const formError = $('#form-error');
 const resultEmpty = $('#result-empty');
 const resultContent = $('#result-content');
@@ -52,6 +54,18 @@ const resultErrorText = $('#result-error-text');
 const ritual = $('#ritual');
 
 const field = (name) => form.elements[name];
+
+const STEP_LABELS = {
+  subject: '对象',
+  engines: '流派',
+  question: '所问',
+  house: '住宅',
+  partner: '对方'
+};
+const STEP_NUMERALS = ['一', '二', '三', '四', '五'];
+const QUESTION_ENGINES = ['qimen', 'liuyao', 'tarot'];
+let currentStep = 'subject';
+let visitedSteps = new Set(['subject']);
 
 /* 门页：点烛入场 ------------------------------------------------------ */
 
@@ -250,6 +264,115 @@ function selectedEngines() {
   return $$('input[name="engine"]:checked').map((input) => input.value);
 }
 
+function stepsForEngines(engines = selectedEngines()) {
+  const steps = ['subject', 'engines'];
+  if (engines.some((key) => QUESTION_ENGINES.includes(key))) steps.push('question');
+  if (engines.includes('feixing')) steps.push('house');
+  if (engines.includes('yinyuan')) steps.push('partner');
+  return steps;
+}
+
+function refreshSteps() {
+  const steps = stepsForEngines();
+  if (!steps.includes(currentStep)) currentStep = 'engines';
+
+  const current = steps.indexOf(currentStep);
+  stepRail.replaceChildren();
+  steps.forEach((key, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'step-tab';
+    button.dataset.step = key;
+    button.innerHTML = '<b>' + STEP_NUMERALS[index] + '</b><span>' + STEP_LABELS[key] + '</span>';
+    button.classList.toggle('is-current', key === currentStep);
+    button.classList.toggle('is-done', visitedSteps.has(key) && key !== currentStep);
+    button.disabled = index > current && !visitedSteps.has(key);
+    if (key === currentStep) button.setAttribute('aria-current', 'step');
+    button.addEventListener('click', () => {
+      if (button.disabled) return;
+      currentStep = key;
+      refreshSteps();
+    });
+    stepRail.appendChild(button);
+  });
+
+  $$('.step-page').forEach((page) => {
+    page.hidden = page.dataset.step !== currentStep;
+  });
+
+  stepBack.disabled = current <= 0;
+  const label = submitBtn.querySelector('.btn-label');
+  if (label && submitBtn.querySelector('.spinner').hidden) {
+    label.textContent = current === steps.length - 1 ? '起 盘' : '下一步';
+  }
+
+  const hints = {
+    subject: '先落生辰；时间不确定可以留空。',
+    engines: '只勾你想看的流派；后面的页会按选择出现。',
+    question: '奇门、六爻、塔罗需要一句所问和起问时间。',
+    house: '飞星需要向首与入住年份，不记录具体地址。',
+    partner: '姻缘只看对方生辰，生肖配对不替代合八字。'
+  };
+  const hint = $('#step-hint');
+  if (hint) hint.textContent = hints[currentStep] || '';
+}
+
+function validateStep(key) {
+  clearFormError();
+  const fail = (message, name) => {
+    showFormError(message);
+    const node = field(name);
+    if (node && node.focus) node.focus();
+    return false;
+  };
+
+  if (key === 'subject' && !String(field('date').value || '').trim()) {
+    return fail('请先填阳历生日。', 'date');
+  }
+
+  if (key === 'engines' && !selectedEngines().length) {
+    return fail('至少勾选一个流派。', 'engine');
+  }
+
+  if (key === 'question') {
+    if (!String(field('question').value || '').trim()) {
+      return fail('写一句眼下想问的事。', 'question');
+    }
+    if (!field('asked_at').value) field('asked_at').value = defaultAskedAt();
+  }
+
+  if (key === 'house') {
+    const facing = String(field('facing').value || '').trim();
+    const moveIn = String(field('move_in_year').value || '').trim();
+    if (!facing) return fail('飞星需要向首，填度数或山名都可以。', 'facing');
+    if (!moveIn) return fail('飞星需要入住年份。', 'move_in_year');
+    const year = Number(moveIn);
+    if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+      return fail('入住年份请填 1900–2100 之间的整数。', 'move_in_year');
+    }
+  }
+
+  if (key === 'partner' && !String(field('partner_date').value || '').trim()) {
+    return fail('姻缘需要对方生日。', 'partner_date');
+  }
+
+  return true;
+}
+
+function handlePrimary() {
+  if (submitBtn.disabled) return;
+  const steps = stepsForEngines();
+  const last = steps[steps.length - 1];
+  if (!validateStep(currentStep)) return;
+  if (currentStep !== last) {
+    visitedSteps.add(currentStep);
+    currentStep = steps[steps.indexOf(currentStep) + 1];
+    refreshSteps();
+    return;
+  }
+  runCase();
+}
+
 function syncEngines(save) {
   $$('.engine input').forEach((input) => {
     const label = input.closest('.engine');
@@ -286,16 +409,17 @@ function storeEngines() {
 
 function buildPayload() {
   const data = new FormData(form);
-  const question = String(data.get('question') || '').trim();
-  if (!question) throw new Error('请先写下要问的事。');
+  const question = String(data.get('question') || '').trim() || '看盘';
   const date = String(data.get('date') || '');
   if (!date) throw new Error('请填写阳历生日。');
 
   const engines = selectedEngines();
   if (!engines.length) throw new Error('至少勾选一个流派。');
+  const name = String(data.get('name') || '').trim();
 
   const payload = {
     id: state.presetId || null,
+    title: (name || '未命名') + ' · ' + question,
     subject: {
       name: String(data.get('name') || '').trim() || null,
       gender: String(data.get('gender') || '男'),
@@ -314,10 +438,10 @@ function buildPayload() {
     engines
   };
 
-  if (data.get('house_on')) {
+  if (engines.includes('feixing')) {
     const facing = String(data.get('facing') || '').trim();
     const moveIn = String(data.get('move_in_year') || '').trim();
-    if (!facing || !moveIn) throw new Error('勾选了飞星，请补全朝向与入住年份。');
+    if (!facing || !moveIn) throw new Error('勾选了飞星，请补全向首与入住年份。');
     payload.house = {
       facing: /^[0-9]+(\.[0-9]+)?$/.test(facing) ? Number(facing) : facing,
       move_in_year: Number(moveIn)
@@ -340,7 +464,9 @@ function buildPayload() {
 
 function setLoading(loading) {
   submitBtn.disabled = loading;
-  submitBtn.querySelector('.btn-label').textContent = loading ? '起盘中' : '起 盘';
+  const steps = stepsForEngines();
+  const isLast = currentStep === steps[steps.length - 1];
+  submitBtn.querySelector('.btn-label').textContent = loading ? '起盘中' : (isLast ? '起 盘' : '下一步');
   submitBtn.querySelector('.spinner').hidden = !loading;
 }
 
@@ -463,13 +589,16 @@ function renderResults(data) {
   resultContent.hidden = false;
 
   const caseData = data.case || {};
-  $('#result-kicker').textContent = caseData.id || '';
-  const sealNode = $('#result-seal');
-  if (sealNode) {
-    sealNode.classList.remove('is-on');
-    void sealNode.offsetWidth;
-    sealNode.classList.add('is-on');
+  const caseId = String(caseData.id || '');
+  let caseRef = '';
+  if (caseId.startsWith('demo-')) {
+    caseRef = 'CASE ' + caseId.slice(5).toUpperCase();
+  } else if (caseId.startsWith('web-')) {
+    caseRef = '新盘';
+  } else if (caseId) {
+    caseRef = caseId.toUpperCase();
   }
+  $('#result-kicker').textContent = caseRef;
   $('#result-title').textContent = caseData.title || caseData.id || '盘';
   $('#result-meta').textContent =
     '生成于 ' + String(data.generated_at || '').replace('T', ' ').slice(0, 19) +
@@ -740,16 +869,22 @@ function downloadText(text, filename, mime) {
 
 /* 示例 ---------------------------------------------------------------- */
 
+function setRadio(name, value) {
+  $$('input[name="' + name + '"]').forEach((input) => {
+    input.checked = input.value === value;
+  });
+}
+
 async function loadDemo(thenRun, caseId) {
   try {
-    const id = caseId || 'demo-001';
+    const id = caseId || 'demo-003';
     const response = await fetch('/api/demo?case=' + encodeURIComponent(id));
     if (!response.ok) throw new Error('示例案例不可用');
     const demo = await response.json();
     state.presetId = demo.id || id;
 
     field('name').value = (demo.subject && demo.subject.name) || '';
-    field('gender').value = (demo.subject && demo.subject.gender) || '男';
+    setRadio('gender', (demo.subject && demo.subject.gender) || '男');
     field('date').value = demo.subject.birth.date || '';
     field('time').value = demo.subject.birth.time || '';
     field('place').value = demo.subject.birth.place || '';
@@ -759,25 +894,22 @@ async function loadDemo(thenRun, caseId) {
       ? demo.question.asked_at.slice(0, 16)
       : defaultAskedAt();
 
-    $('#house_on').checked = false;
     field('facing').value = '';
     field('move_in_year').value = '';
     field('partner_date').value = '';
     field('partner_time').value = '';
+    setRadio('partner_gender', '女');
 
     const engines = ['bazi', 'ziwei', 'qimen', 'liuyao', 'tarot'];
     if (demo.house) {
       field('facing').value = demo.house.facing;
       field('move_in_year').value = demo.house.move_in_year;
-      $('#house_on').checked = true;
-      $('#house-fold').open = true;
       engines.push('feixing');
     }
     if (demo.partner) {
-      field('partner_gender').value = demo.partner.gender || '女';
+      setRadio('partner_gender', demo.partner.gender || '女');
       field('partner_date').value = (demo.partner.birth && demo.partner.birth.date) || '';
       field('partner_time').value = (demo.partner.birth && demo.partner.birth.time) || '';
-      $('#partner-fold').open = true;
       engines.push('yinyuan');
     }
 
@@ -786,8 +918,17 @@ async function loadDemo(thenRun, caseId) {
     });
     syncEngines();
 
-    if (thenRun) await runCase();
-    else form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const steps = stepsForEngines();
+    currentStep = steps[steps.length - 1];
+    visitedSteps = new Set(steps);
+    refreshSteps();
+
+    if (thenRun) {
+      await runCase();
+    } else {
+      currentStep = 'subject';
+      refreshSteps();
+    }
   } catch (err) {
     if (thenRun) showRunError(err.message);
     else showFormError(err.message);
@@ -869,27 +1010,36 @@ function init() {
 
   const stored = readStoredEngines();
   applyEngines(stored || []);
+  refreshSteps();
 
   $$('.engine input').forEach((input) => {
-    input.addEventListener('change', () => syncEngines(true));
+    input.addEventListener('change', () => {
+      syncEngines(true);
+      refreshSteps();
+    });
   });
 
   $$('[data-preset]').forEach((button) => {
     button.addEventListener('click', () => {
       applyEngines(ENGINE_PRESETS[button.dataset.preset] || []);
       storeEngines();
+      refreshSteps();
     });
   });
 
   field('asked_at').value = defaultAskedAt();
 
-  $('#house_on').addEventListener('change', (event) => {
-    if (event.target.checked) $('#house-fold').open = true;
+  stepBack.addEventListener('click', () => {
+    const steps = stepsForEngines();
+    const index = steps.indexOf(currentStep);
+    if (index <= 0) return;
+    currentStep = steps[index - 1];
+    refreshSteps();
   });
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    runCase();
+    handlePrimary();
   });
 
   $('#load-demo').addEventListener('click', () => loadDemo(false));
@@ -928,8 +1078,10 @@ function init() {
 
   const demoParam = params.get('demo');
   if (demoParam) {
-    let caseId = 'demo-001';
-    if (demoParam !== '1') {
+    let caseId = 'demo-003';
+    if (demoParam === '2') {
+      caseId = 'demo-002';
+    } else if (demoParam !== '1') {
       caseId = demoParam.indexOf('demo-') === 0 ? demoParam : 'demo-' + String(demoParam).padStart(3, '0');
     }
     loadDemo(true, caseId);

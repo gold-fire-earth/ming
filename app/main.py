@@ -208,7 +208,7 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/demo")
-def demo(case: str = "demo-001") -> dict[str, Any]:
+def demo(case: str = "demo-003") -> dict[str, Any]:
     import json
     import re
 

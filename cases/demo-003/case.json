@@ -1,0 +1,28 @@
+{
+  "id": "demo-003",
+  "title": "王麻子 · 明天世界能变好吗",
+  "subject": {
+    "name": "王麻子",
+    "gender": "男",
+    "birth": {
+      "calendar": "solar",
+      "date": "1998-03-04",
+      "time": "08:30",
+      "place": "浙江 杭州",
+      "longitude": null
+    }
+  },
+  "partner": null,
+  "question": {
+    "text": "明天世界能变好吗",
+    "type": "综合",
+    "asked_at": "2026-11-28T08:30:00+08:00",
+    "city": "杭州"
+  },
+  "tarot": {
+    "spread": "three",
+    "seed": null,
+    "time_factor": null
+  },
+  "house": null
+}

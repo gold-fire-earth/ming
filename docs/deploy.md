@@ -113,7 +113,7 @@ bootstrap.sh 会：
 
     curl -s -X POST http://127.0.0.1:8765/api/run \
       -H 'Content-Type: application/json' \
-      -d '{"subject":{"gender":"男","birth":{"date":"2000-02-10","time":"08:30","place":"湖北"}},"question":{"text":"测试","type":"事业","asked_at":"2026-11-27T10:20"},"engines":["bazi","ziwei","qimen","tarot"]}' \
+      -d '{"subject":{"gender":"男","birth":{"date":"1998-03-04","time":"08:30","place":"浙江"}},"question":{"text":"测试","type":"事业","asked_at":"2026-11-28T10:20"},"engines":["bazi","ziwei","qimen","tarot"]}' \
       | head -c 300
 
 期望是 JSON，包含 case / results / report / prompt。成功后 Ctrl-C 停掉，进入 systemd。
