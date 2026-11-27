@@ -129,6 +129,12 @@ ming/
     MING_LLM_PROVIDER=command
     MING_LLM_COMMAND=/opt/ming/deploy/opencode-llm.sh
 
+本地测试：
+
+    cp deploy/env.example .env    # 填 MING_LLM_*
+    ./dev.sh                      # 读取 .env，带 --reload
+    # 8765 被占用时：PORT=8766 ./dev.sh
+
 Key 只放服务端环境变量，不要进前端。详细部署见 [docs/deploy.md](docs/deploy.md) 第 7 节。
 
 ## 七、部署（交给云服务器 agent）
