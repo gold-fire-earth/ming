@@ -73,13 +73,17 @@ ming/
 ├── reinstall.sh         # 一键重拉六个仓库（tarball，不需要 git 代理）
 ├── .venv/               # 运行 / 测试用（lunar_python、shapely、fastapi 等；已 gitignore）
 ├── .tmp/                # 零散样例输入输出（已 gitignore）
-├── pipeline/            # 本地闭环：引擎调用 + 报告生成 + 测试
-├── cases/               # 案例（case.json / outputs / report.md）
+├── pipeline/            # 本地闭环：引擎调用 + 报告 / 提示词生成 + 测试
+├── cases/               # 案例（case.json / outputs / report.md / prompt.md）
 ├── app/                 # 可视化界面：FastAPI + 静态前端
+├── deploy/              # systemd / Caddy / nginx / bootstrap
+├── docs/                # 部署交接文档 + 界面截图
+├── requirements.txt     # 运行时依赖（5 个包）
+├── requirements-dev.txt # 开发 / 上游测试依赖
 └── <六个仓库>/           # 平铺，不改上游结构（仅改过 tarot 的路径引用）
 ```
 
-已 `git init` 并做首次提交（967 个文件）；`.venv/`、`.tmp/`、`__pycache__/`、`.pytest_cache/` 均忽略。上游仓库保持平铺，改动会在提交信息里注明。
+已 `git init`；`.venv/`、`.tmp/`、`__pycache__/`、`.pytest_cache/` 均忽略。上游仓库保持平铺，改动会在提交信息里注明。
 
 ## 六、本地闭环（pipeline）
 
@@ -104,10 +108,18 @@ ming/
 ./.venv/bin/python -m uvicorn app.main:app --port 8765
 # 打开 http://127.0.0.1:8765
 # 演示：/?demo=1（五术）  /?demo=2（六术，含姻缘与飞星）
-# 深链：&tab=yinyuan / &tab=feixing / &tab=report
+# 深链：&tab=yinyuan / &tab=feixing / &tab=prompt / &tab=report
 ```
 
-## 七、边界（写死，别越线）
+## 七、部署（交给云服务器 agent）
+
+上线交接看 [docs/deploy.md](docs/deploy.md)，里面有 rsync 上传、systemd、Caddy/Nginx、验收清单、回滚与安全建议。
+
+- 运行时依赖只有 [requirements.txt](requirements.txt) 的 5 个包；开发测试用 [requirements-dev.txt](requirements-dev.txt)。
+- 交付物：[deploy/ming.service](deploy/ming.service)、[deploy/Caddyfile](deploy/Caddyfile)、[deploy/nginx.conf](deploy/nginx.conf)、[deploy/bootstrap.sh](deploy/bootstrap.sh)。
+- 生产只监听 `127.0.0.1:8765`，由 Caddy/Nginx 终止 TLS；不要直接暴露 8765。
+
+## 八、边界（写死，别越线）
 
 - 术数结论**不进**求职 / 健康 / 财务 / 法律决策，只做复盘与自我对话。
 - 出生时间不确定（含真太阳时、早晚子时、闰月）＝ 结论无效，先问清再排。

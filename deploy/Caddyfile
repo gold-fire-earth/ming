@@ -1,0 +1,10 @@
+# 把 ming.example.com 换成你的域名；Caddy 会自动申请 Let's Encrypt 证书。
+# 如需私密访问，取消注释 basic_auth，并先用 caddy hash-password 生成哈希。
+ming.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8765
+
+    # basic_auth {
+    #     ming <BCRYPT_HASH>
+    # }
+}

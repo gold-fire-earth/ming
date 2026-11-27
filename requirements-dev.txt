@@ -1,0 +1,8 @@
+# 开发 / 跑上游测试用
+-r requirements.txt
+pytest==9.2.0
+shapely==2.2.0
+requests==2.34.2
+opencc-python-reimplemented==0.1.7
+pypinyin==0.55.0
+PyYAML==6.0.4

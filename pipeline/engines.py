@@ -18,7 +18,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 VENV_PYTHON = ROOT / ".venv" / "bin" / "python"
-PYTHON = str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
+PYTHON = os.environ.get("MING_PYTHON") or (
+    str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
+)
 
 TIMEOUT = 180
 
