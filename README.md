@@ -97,7 +97,7 @@ ming/
 
 ### 可视化界面（WIP）
 
-`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、塔罗、飞星与姻缘，报告可下载。前端打磨、部署脚本留给后续。
+`app/` 是 FastAPI + 原生前端的骨架：已能起盘并渲染四柱、十二宫、九宫、塔罗、飞星与姻缘；报告 tab 用安全 Markdown 渲染（先转义再拼结构）；390px 移动端用 CDP 实测 `scrollWidth=390`，无横向溢出。部署脚本、解读生成留给后续。
 
 ```bash
 ./.venv/bin/python -m uvicorn app.main:app --port 8765

@@ -212,6 +212,7 @@ async function runCase() {
   }
 
   setLoading(true);
+  showLoading();
   resultError.hidden = true;
   try {
     const response = await fetch('/api/run', {
@@ -232,6 +233,16 @@ async function runCase() {
   } finally {
     setLoading(false);
   }
+}
+
+function showLoading() {
+  resultEmpty.hidden = true;
+  resultError.hidden = true;
+  resultContent.hidden = false;
+  document.getElementById('result-title').textContent = '正在起盘…';
+  document.getElementById('result-meta').textContent = '本地脚本计算中，通常不到 1 秒';
+  tabs.innerHTML = '';
+  view.innerHTML = '<div class="loading"><span class="loading-bar"></span>正在排盘…</div>';
 }
 
 function showRunError(message) {
@@ -290,8 +301,10 @@ function renderResults(data) {
   state.active = initialKey;
   renderView(initialKey, failures);
 
-  if (window.matchMedia('(max-width: 980px)').matches) {
-    document.getElementById('result-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const panel = document.getElementById('result-panel');
+  const rect = panel.getBoundingClientRect();
+  if (rect.top < 0 || rect.top > window.innerHeight * 0.5 || rect.bottom < 200) {
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }
 
@@ -317,8 +330,9 @@ function renderView(key, failures) {
     view.appendChild(note);
   }
   if (key === 'report') {
-    const pre = el('pre', 'report-pre', state.data.report || '');
-    view.appendChild(pre);
+    const article = div('md');
+    article.innerHTML = renderMarkdown(state.data.report || '');
+    view.appendChild(article);
     return;
   }
   const data = state.data.results[key] && state.data.results[key].data;
@@ -657,7 +671,12 @@ function renderTarot(d) {
   const row = div('tarot-row');
   (d.cards || []).forEach(function (card) {
     const reversed = card.orientation === '逆位';
-    const node = div('tarot-card' + (reversed ? ' reversed' : ''));
+    let suit = 'major';
+    if (card.card.indexOf('权杖') === 0) suit = '权杖';
+    else if (card.card.indexOf('圣杯') === 0) suit = '圣杯';
+    else if (card.card.indexOf('宝剑') === 0) suit = '宝剑';
+    else if (card.card.indexOf('星币') === 0) suit = '星币';
+    const node = div('tarot-card suit-' + suit + (reversed ? ' reversed' : ''));
     node.innerHTML =
       '<div class="tarot-pos">' + esc(card.position) + '</div>' +
       '<div class="tarot-glyph">' + tarotGlyph(card.card) + '</div>' +
@@ -762,6 +781,148 @@ function renderYinyuan(d) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 报告 Markdown 渲染（安全：先转义，再拼有限的几种结构）                */
+/* ------------------------------------------------------------------ */
+
+function inlineMd(text) {
+  const escaped = esc(text).replace(/&lt;br&gt;/g, '<br>');
+  const parts = escaped.split('**');
+  let result = '';
+  for (let i = 0; i < parts.length; i++) {
+    result += i % 2 === 1 ? '<strong>' + parts[i] + '</strong>' : parts[i];
+  }
+  return result;
+}
+
+function splitTableRow(line) {
+  let value = line.trim();
+  if (value.charAt(0) === '|') value = value.slice(1);
+  if (value.charAt(value.length - 1) === '|') value = value.slice(0, -1);
+  const cells = [];
+  let current = '';
+  for (let i = 0; i < value.length; i++) {
+    if (value.charAt(i) === '\\' && value.charAt(i + 1) === '|') {
+      current += '|';
+      i++;
+    } else if (value.charAt(i) === '|') {
+      cells.push(current);
+      current = '';
+    } else {
+      current += value.charAt(i);
+    }
+  }
+  cells.push(current);
+  return cells.map(function (cell) { return cell.trim(); });
+}
+
+function isOrderedItem(line) {
+  const dot = line.indexOf('. ');
+  if (dot < 1) return false;
+  for (let i = 0; i < dot; i++) {
+    const code = line.charCodeAt(i);
+    if (code < 48 || code > 57) return false;
+  }
+  return true;
+}
+
+function isMarkdownBlock(line) {
+  return line.startsWith('#') || line.startsWith('>') || line.startsWith('|') ||
+    line.startsWith('- ') || line.startsWith('* ') || line.startsWith('    ') ||
+    isOrderedItem(line);
+}
+
+function renderMarkdown(markdown) {
+  const lines = String(markdown || '').split(String.fromCharCode(10));
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+
+    if (line.startsWith('    ')) {
+      const code = [];
+      while (i < lines.length && (lines[i].startsWith('    ') || !lines[i].trim())) {
+        code.push(lines[i].slice(4));
+        i++;
+      }
+      out.push('<pre class="md-code">' + esc(code.join(String.fromCharCode(10))) + '</pre>');
+      continue;
+    }
+
+    if (line.startsWith('#')) {
+      let level = 0;
+      while (line.charAt(level) === '#') level++;
+      const tag = 'h' + Math.min(level + 1, 4);
+      out.push('<' + tag + '>' + inlineMd(line.slice(level).trim()) + '</' + tag + '>');
+      i++;
+      continue;
+    }
+
+    if (line.startsWith('>')) {
+      const quote = [];
+      while (i < lines.length && lines[i].startsWith('>')) {
+        let text = lines[i].slice(1);
+        if (text.charAt(0) === ' ') text = text.slice(1);
+        quote.push(text);
+        i++;
+      }
+      out.push('<blockquote>' + inlineMd(quote.join('<br>')) + '</blockquote>');
+      continue;
+    }
+
+    if (line.startsWith('|')) {
+      const rows = [];
+      while (i < lines.length && lines[i].startsWith('|')) { rows.push(lines[i]); i++; }
+      const cells = rows.map(splitTableRow);
+      if (cells.length >= 2) {
+        let html = '<div class="md-table-wrap"><table class="md-table"><thead><tr>';
+        html += cells[0].map(function (cell) { return '<th>' + inlineMd(cell) + '</th>'; }).join('');
+        html += '</tr></thead><tbody>';
+        for (let r = 2; r < cells.length; r++) {
+          html += '<tr>' + cells[r].map(function (cell) { return '<td>' + inlineMd(cell) + '</td>'; }).join('') + '</tr>';
+        }
+        html += '</tbody></table></div>';
+        out.push(html);
+      }
+      continue;
+    }
+
+    if (line.startsWith('- ') || line.startsWith('* ')) {
+      const items = [];
+      while (i < lines.length && (lines[i].startsWith('- ') || lines[i].startsWith('* '))) {
+        items.push(lines[i].slice(2));
+        i++;
+      }
+      out.push('<ul>' + items.map(function (item) { return '<li>' + inlineMd(item) + '</li>'; }).join('') + '</ul>');
+      continue;
+    }
+
+    if (isOrderedItem(line)) {
+      const items = [];
+      while (i < lines.length && isOrderedItem(lines[i])) {
+        items.push(lines[i].slice(lines[i].indexOf('. ') + 2));
+        i++;
+      }
+      out.push('<ol>' + items.map(function (item) { return '<li>' + inlineMd(item) + '</li>'; }).join('') + '</ol>');
+      continue;
+    }
+
+    const paragraph = [];
+    while (i < lines.length && lines[i].trim() && !isMarkdownBlock(lines[i])) {
+      paragraph.push(lines[i].trim());
+      i++;
+    }
+    if (paragraph.length) {
+      out.push('<p>' + inlineMd(paragraph.join(' ')) + '</p>');
+    } else {
+      out.push('<p>' + inlineMd(line.trim()) + '</p>');
+      i++;
+    }
+  }
+  return out.join(String.fromCharCode(10));
+}
+
+/* ------------------------------------------------------------------ */
 /* 示例数据                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -850,6 +1011,24 @@ function init() {
 
   // 可分享的演示链接：/?demo=1 或 /?demo=2 自动载入示例并起盘。
   const params = new URLSearchParams(window.location.search);
+  if (params.get('debug') === '1') {
+    setTimeout(function () {
+      const wide = [];
+      document.querySelectorAll('*').forEach(function (node) {
+        const rect = node.getBoundingClientRect();
+        if (rect.right > window.innerWidth + 1) {
+          wide.push(node.tagName + '.' + String(node.className) + '=' + Math.round(rect.right));
+        }
+      });
+      const pre = document.createElement('pre');
+      pre.id = 'debug-info';
+      const checked = $$('input[name="engine"]:checked').map(function (input) { return input.value; });
+      pre.textContent = 'inner=' + window.innerWidth + ' scroll=' + document.documentElement.scrollWidth +
+        ' body=' + document.body.scrollWidth + ' checked=' + checked.join(',') +
+        String.fromCharCode(10) + wide.slice(0, 24).join(String.fromCharCode(10));
+      document.body.appendChild(pre);
+    }, 1800);
+  }
   const demoParam = params.get('demo');
   if (demoParam) {
     let caseId = 'demo-001';
