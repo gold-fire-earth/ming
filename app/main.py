@@ -51,14 +51,16 @@ app = FastAPI(
 
 class Birth(BaseModel):
     calendar: Literal["solar"] = "solar"
-    date: str = Field(description="阳历 YYYY-MM-DD")
+    date: str | None = Field(default=None, description="阳历 YYYY-MM-DD；不排八字/紫微时可留空")
     time: str | None = Field(default=None, description="出生钟点 HH:MM；不确定可留空")
     place: str | None = None
     longitude: float | None = Field(default=None, description="东经为正；给出后按真太阳时排时柱")
 
     @field_validator("date")
     @classmethod
-    def _date_format(cls, value: str) -> str:
+    def _date_format(cls, value: str | None) -> str | None:
+        if value in (None, ""):
+            return None
         try:
             datetime.strptime(value, "%Y-%m-%d")
         except ValueError as exc:
@@ -155,7 +157,7 @@ def build_case(payload: CasePayload) -> dict[str, Any]:
     subject = payload.subject.model_dump()
     case: dict[str, Any] = {
         "id": case_id,
-        "title": payload.title or f'{subject.get("name") or "未命名"} · {payload.question.text[:24]}',
+        "title": payload.title or f'{subject.get("name") or "求测者"} · {payload.question.text[:24]}',
         "subject": subject,
         "partner": payload.partner.model_dump() if payload.partner else None,
         "question": {
@@ -164,6 +166,7 @@ def build_case(payload: CasePayload) -> dict[str, Any]:
         },
         "tarot": payload.tarot.model_dump(),
         "house": payload.house.model_dump() if payload.house else None,
+        "engines": payload.engines,
     }
     if payload.subject.deceased_year:
         case["subject"]["deceased_year"] = payload.subject.deceased_year

@@ -64,8 +64,9 @@ const STEP_LABELS = {
 };
 const STEP_NUMERALS = ['一', '二', '三', '四', '五'];
 const QUESTION_ENGINES = ['qimen', 'liuyao', 'tarot'];
+const BIRTH_ENGINES = ['bazi', 'ziwei', 'yinyuan'];
 let currentStep = 'subject';
-let visitedSteps = new Set(['subject']);
+let visitedSteps = new Set();
 
 /* 门页：点烛入场 ------------------------------------------------------ */
 
@@ -265,7 +266,9 @@ function selectedEngines() {
 }
 
 function stepsForEngines(engines = selectedEngines()) {
-  const steps = ['subject', 'engines'];
+  const steps = [];
+  if (!engines.length || engines.some((key) => BIRTH_ENGINES.includes(key))) steps.push('subject');
+  steps.push('engines');
   if (engines.some((key) => QUESTION_ENGINES.includes(key))) steps.push('question');
   if (engines.includes('feixing')) steps.push('house');
   if (engines.includes('yinyuan')) steps.push('partner');
@@ -279,6 +282,8 @@ function refreshQimenFields() {
   box.hidden = !isQimen || currentStep !== 'question';
   const target = $('#qimen-target-field');
   if (target) target.hidden = field('qtype').value !== '感情';
+  const self = $('#qimen-self-field');
+  if (self) self.hidden = !isQimen || stepsForEngines().includes('subject');
   if (isQimen) {
     const city = field('question_city');
     const place = field('place');
@@ -342,10 +347,6 @@ function validateStep(key) {
     if (node && node.focus) node.focus();
     return false;
   };
-
-  if (key === 'subject' && !String(field('date').value || '').trim()) {
-    return fail('请先填阳历生日。', 'date');
-  }
 
   if (key === 'engines' && !selectedEngines().length) {
     return fail('至少勾选一个流派。', 'engine');
@@ -432,23 +433,27 @@ function storeEngines() {
 function buildPayload() {
   const data = new FormData(form);
   const question = String(data.get('question') || '').trim() || '看盘';
-  const date = String(data.get('date') || '');
-  if (!date) throw new Error('请填写阳历生日。');
-
   const engines = selectedEngines();
   if (!engines.length) throw new Error('至少勾选一个流派。');
-  const name = String(data.get('name') || '').trim();
+
+  const usesSubject = stepsForEngines().includes('subject');
+  const date = String(data.get('date') || '');
+  if (usesSubject && !date) throw new Error('请填写阳历生日。');
+  const name = usesSubject ? String(data.get('name') || '').trim() : '';
+  const gender = usesSubject
+    ? String(data.get('gender') || '男')
+    : String(data.get('qimen_self_gender') || data.get('gender') || '男');
 
   const payload = {
     id: state.presetId || null,
-    title: (name || '未命名') + ' · ' + question,
+    title: (name || '求测者') + ' · ' + question,
     subject: {
-      name: String(data.get('name') || '').trim() || null,
-      gender: String(data.get('gender') || '男'),
+      name: name || null,
+      gender,
       birth: {
-        date,
-        time: String(data.get('time') || '') || null,
-        place: String(data.get('place') || '').trim() || null
+        date: usesSubject ? date : null,
+        time: usesSubject ? (String(data.get('time') || '') || null) : null,
+        place: usesSubject ? (String(data.get('place') || '').trim() || null) : null
       }
     },
     question: {
@@ -902,6 +907,7 @@ async function loadDemo(thenRun, caseId) {
 
     field('name').value = (demo.subject && demo.subject.name) || '';
     setRadio('gender', (demo.subject && demo.subject.gender) || '男');
+    field('qimen_self_gender').value = (demo.subject && demo.subject.gender) || '男';
     field('date').value = demo.subject.birth.date || '';
     field('time').value = demo.subject.birth.time || '';
     field('place').value = demo.subject.birth.place || '';

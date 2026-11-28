@@ -75,6 +75,28 @@ class TestRun(unittest.TestCase):
         self.assertIn("庚辰", body["report"])
         self.assertEqual(body["case"]["question"]["asked_at"][-6:], "+08:00")
 
+    def test_qimen_only_without_birth_runs(self):
+        payload = {
+            "subject": {"gender": "男", "birth": {"date": None, "time": None, "place": None}},
+            "question": {
+                "text": "明天会更好吗",
+                "type": "事业",
+                "asked_at": "2026-11-28T12:20:00+08:00",
+                "city": "杭州",
+                "goal": "能不能成",
+                "stage": "进行中",
+                "mode": "detail",
+            },
+            "engines": ["qimen"],
+        }
+        response = CLIENT.post("/api/run", json=payload)
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["results"]["qimen"]["ok"])
+        self.assertEqual(body["results"]["qimen"]["data"]["normalized_input"]["city"], "杭州")
+        self.assertIn("奇门解盘工作协议", body["prompt"])
+        self.assertEqual(body["case"]["subject"]["birth"]["date"], None)
+
     def test_bad_date_is_rejected(self):
         payload = dict(PAYLOAD)
         payload["subject"] = {**PAYLOAD["subject"], "birth": {"date": "2000-13-01"}}

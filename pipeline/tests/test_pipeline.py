@@ -27,6 +27,19 @@ class TestCaseLoading(unittest.TestCase):
         self.assertEqual(case["id"], "demo-003")
         self.assertEqual(case["subject"]["gender"], "男")
 
+    def test_qimen_only_case_can_skip_birth(self):
+        case = load_case(DEMO)
+        case["engines"] = ["qimen"]
+        case["subject"]["birth"]["date"] = None
+        validate_case(case)
+
+    def test_bazi_case_still_needs_birth(self):
+        case = load_case(DEMO)
+        case["engines"] = ["bazi"]
+        case["subject"]["birth"]["date"] = None
+        with self.assertRaises(CaseError):
+            validate_case(case)
+
     def test_missing_question_is_rejected(self):
         case = json.loads(DEMO.read_text(encoding="utf-8"))
         case["question"]["text"] = ""

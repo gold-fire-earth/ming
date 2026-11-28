@@ -1,6 +1,6 @@
 # 奇门单流派试点：数据、流程、反馈
 
-> 状态：第一版已接入；仍以「对象页也填生辰」为临时约束，qimen-only 跳过生辰是下一步。
+> 状态：第一版已接入；qimen-only 已可跳过生辰，只收起局信息与求测者性别。
 > 上游依据：Numerologist_skills/qimen-dunjia/SKILL.md、references/interview.md、references/yongshen.md、scripts/qimen_cli.py。
 
 ## 一、奇门到底需要什么数据
@@ -41,8 +41,9 @@
 ## 二、流程怎么实现
 
 1. **前端访谈**
-   - 流派页勾选奇门后，出现「所问」页。
-   - 新增奇门块：最想判断、事情进展、讲解方式、起局城市；事项类型选感情时出现对方性别。
+   - 初始仍从对象页开始；只选奇门时，对象页自动从步轨移除。
+   - 奇门只保留「流派 → 所问」两页，不强制生辰。
+   - 新增奇门块：最想判断、事情进展、讲解方式、起局城市、求测者性别；事项类型选感情时出现对方性别。
    - 城市为奇门必填；缺城市在下一步拦截。
 2. **Payload**
    - question 新增 country / timezone / goal / stage / mode / target_gender。
@@ -68,12 +69,12 @@
 - qimen_payload 单元测试：location.city、timezone、calendar_type、question_type。
 - 实际调用 qimen_cli：demo-003 输入城市杭州，输出 normalized_input.city=杭州，局数 2，识别格局 16 条。
 - build_prompt：包含工作协议、主用神、必查清单、访谈字段；长度约 15K。
-- 44 个测试通过。
+- qimen-only 无生辰 API 测试：200，qimen ok，normalized city=杭州。
+- 47 个测试通过。
 
 ## 四、仍待解决
 
-1. **qimen-only 不应强制出生日期**：当前 CasePayload/validate_case 仍要求 subject.birth.date；qimen 实际只需要起局时间、城市、问题。下一步要把 subject 改为按引擎条件必填。
-2. **农历/海外时区**入口未做；当前固定 solar + Asia/Shanghai，靠 city 兜底。
-3. **反馈层还没有可视化**：目前反馈是提示词文本；是否在页面展示“解盘路径/工作表”待定。
-4. **取用神仍是静态映射**：感情对象性别未知、复合问题、寻人寻物等需要更细规则。
-5. **其余六派协议尚未抽取**。
+1. **农历/海外时区**入口未做；当前固定 solar + Asia/Shanghai，靠 city 兜底。
+2. **反馈层还没有可视化**：目前反馈是提示词文本；是否在页面展示“解盘路径/工作表”待定。
+3. **取用神仍是静态映射**：感情对象性别未知、复合问题、寻人寻物等需要更细规则。
+4. **其余六派协议尚未抽取**。

@@ -45,14 +45,19 @@ def validate_case(case: dict[str, Any]) -> None:
     birth = subject.get("birth") or {}
     if subject.get("gender") not in ("男", "女"):
         raise CaseError("subject.gender 必须是 男 或 女")
-    if not birth.get("date"):
-        raise CaseError("subject.birth.date 必填（YYYY-MM-DD）")
-    try:
-        from datetime import date
 
-        date.fromisoformat(birth["date"])
-    except ValueError as exc:
-        raise CaseError(f"subject.birth.date 不是 YYYY-MM-DD：{birth['date']}") from exc
+    engines = case.get("engines")
+    birth_engines = {"bazi", "bazi_classic", "ziwei", "yinyuan"}
+    needs_birth = not engines or bool(birth_engines.intersection(engines))
+    if needs_birth and not birth.get("date"):
+        raise CaseError("当前流派需要 subject.birth.date（YYYY-MM-DD）")
+    if birth.get("date"):
+        try:
+            from datetime import date
+
+            date.fromisoformat(birth["date"])
+        except ValueError as exc:
+            raise CaseError(f"subject.birth.date 不是 YYYY-MM-DD：{birth['date']}") from exc
     if not (case.get("question") or {}).get("text"):
         raise CaseError("question.text 必填（没有问题的盘只能算半成品）")
     if case.get("partner"):
