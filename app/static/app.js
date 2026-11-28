@@ -807,12 +807,69 @@ async function generateInterpretation(prompt, button, box) {
   }
 }
 
+const QIMEN_PLAN_USE_GOD = {
+  '事业': '开门 · 值符 · 日干',
+  '财运': '生门 · 戊 · 日干',
+  '感情': '乙 / 庚 / 六合 · 日干 · 时干',
+  '学业': '景门 · 天辅 · 丁',
+  '健康': '天芮 · 死门 · 日干',
+  '出行': '目标方位宫 · 开门 · 生门',
+  '诉讼': '开门 · 惊门 · 天心',
+  '综合': '日干 · 时干 · 按目标补主用神'
+};
+
+function qimenPlan() {
+  const data = state.data || {};
+  const q = (data.case && data.case.question) || {};
+  const type = q.type || '综合';
+  const root = div('qimen-plan');
+
+  const head = div('qimen-plan-head');
+  head.appendChild(el('strong', 'qimen-plan-title', '奇门解盘路径'));
+  head.appendChild(el('span', 'qimen-plan-note', '先取用神，再查盘，最后落判断'));
+  root.appendChild(head);
+
+  const grid = div('qimen-plan-grid');
+  const add = (label, value) => {
+    const row = div('qimen-plan-row');
+    row.appendChild(el('span', 'qimen-plan-label', label));
+    row.appendChild(el('span', 'qimen-plan-value', value || '未填写'));
+    grid.appendChild(row);
+  };
+  add('取用神', QIMEN_PLAN_USE_GOD[type] || QIMEN_PLAN_USE_GOD['综合']);
+  add('判断目标', q.goal || '未填写');
+  add('当前进展', q.stage || '未填写');
+  add('起局城市', q.city || '未填写');
+  add('输出方式', q.mode === 'detail' ? '详细讲解' : '直接结论');
+  add('求测者', (data.case && data.case.subject && data.case.subject.gender) || '未填写');
+  root.appendChild(grid);
+
+  const checks = div('qimen-plan-checks');
+  ['日干 / 时干', '值符 / 值使', '主用神宫', '空亡 · 驿马', '门迫 · 反吟', '脚本 warnings'].forEach((text) => {
+    checks.appendChild(el('span', 'qimen-chip', text));
+  });
+  root.appendChild(checks);
+
+  const missing = [];
+  if (!q.city) missing.push('缺城市');
+  if (type === '感情' && !q.target_gender) missing.push('缺对方性别');
+  if (!q.goal) missing.push('缺判断目标');
+  if (missing.length) {
+    root.appendChild(el('p', 'qimen-plan-warn', '未收齐：' + missing.join('、') + '；解读中必须标成未知。'));
+  }
+  return root;
+}
+
 function promptTab() {
   const prompt = (state.data && state.data.prompt) || '';
   const root = div('');
   const canGenerate = Boolean(state.llm && state.llm.configured);
   const box = div('prompt-result');
   const toolbar = div('prompt-toolbar');
+
+  if (state.data && state.data.results && state.data.results.qimen && state.data.results.qimen.ok) {
+    root.appendChild(qimenPlan());
+  }
 
   if (canGenerate) {
     const generate = el('button', 'ghost', '生成解读');
