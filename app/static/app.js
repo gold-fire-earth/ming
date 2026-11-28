@@ -275,10 +275,51 @@ function stepsForEngines(engines = selectedEngines()) {
   return steps;
 }
 
+let autoLocatePending = false;
+
+async function autoLocate() {
+  const place = field('place');
+  const longitude = field('longitude');
+  const status = $('#geo-status');
+  if (!place || !longitude || !status) return;
+  const query = place.value.trim();
+  if (longitude.value.trim()) {
+    if (longitude.dataset.auto === '1') {
+      status.textContent = '已自动补经度 ' + Number(longitude.value).toFixed(2) +
+        (longitude.dataset.autoName ? '（' + longitude.dataset.autoName + '）' : '') + '，按真太阳时；可手动改。';
+    } else {
+      status.textContent = '已使用手动经度；留空才会自动查询。';
+    }
+    return;
+  }
+  if (!query) {
+    status.textContent = '填出生地后自动查经度；未填则按北京时间。';
+    return;
+  }
+  if (autoLocatePending) return;
+  autoLocatePending = true;
+  status.textContent = '正在按出生地查经度…';
+  try {
+    const response = await fetch('/api/geo?q=' + encodeURIComponent(query));
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail || '未匹配到地名');
+    longitude.value = Number(body.longitude).toFixed(2);
+    longitude.dataset.auto = '1';
+    longitude.dataset.autoName = body.name || query;
+    status.textContent = '已自动补经度 ' + Number(body.longitude).toFixed(2) +
+      '（' + (body.name || query) + '），按真太阳时；可手动改。';
+  } catch (err) {
+    status.textContent = '未自动匹配到出生地：' + (err.message || err) + '；留空按北京时间。';
+  } finally {
+    autoLocatePending = false;
+  }
+}
+
 function refreshBaziOptions() {
   const box = $('#bazi-options');
   if (!box) return;
   box.hidden = !selectedEngines().includes('bazi');
+  if (!box.hidden && !autoLocatePending) void autoLocate();
 }
 
 function refreshQimenFields() {
@@ -984,6 +1025,7 @@ async function loadDemo(thenRun, caseId) {
     field('place').value = demo.subject.birth.place || '';
     field('longitude').value = demo.subject.birth.longitude ?? '';
     field('zi_rule').value = demo.subject.birth.zi_rule || 'next';
+    if (!field('longitude').value) await autoLocate();
     field('question').value = (demo.question && demo.question.text) || '';
     field('qtype').value = (demo.question && demo.question.type) || '综合';
     field('asked_at').value = demo.question && demo.question.asked_at
@@ -1131,6 +1173,16 @@ function init() {
   field('asked_at').value = defaultAskedAt();
 
   field('qtype').addEventListener('change', refreshQimenFields);
+  field('place').addEventListener('change', () => {
+    field('longitude').value = '';
+    delete field('longitude').dataset.auto;
+    void autoLocate();
+  });
+  field('longitude').addEventListener('input', () => {
+    delete field('longitude').dataset.auto;
+    const status = $('#geo-status');
+    if (status) status.textContent = '手动经度；清空后会重新按出生地查询。';
+  });
 
   stepBack.addEventListener('click', () => {
     const steps = stepsForEngines();

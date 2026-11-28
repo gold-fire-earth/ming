@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from pipeline.engines import run_engines
+from pipeline.geo import resolve_place
 from pipeline.prompt import build_prompt
 from pipeline.report import render_report
 
@@ -156,6 +157,12 @@ def build_case(payload: CasePayload) -> dict[str, Any]:
     now = datetime.now(CST)
     case_id = payload.id or f"web-{now:%Y%m%d-%H%M%S}"
     subject = payload.subject.model_dump()
+    engines = payload.engines or []
+    birth = subject.get("birth") or {}
+    if (not engines or "bazi" in engines) and birth.get("longitude") is None and birth.get("place"):
+        hit = resolve_place(birth.get("place"))
+        if hit:
+            subject["birth"]["longitude"] = hit["longitude"]
     case: dict[str, Any] = {
         "id": case_id,
         "title": payload.title or f'{subject.get("name") or "求测者"} · {payload.question.text[:24]}',
@@ -215,6 +222,14 @@ def health() -> dict[str, Any]:
         "llm": load_config().public(),
         "time": datetime.now(CST).isoformat(timespec="seconds"),
     }
+
+
+@app.get("/api/geo")
+def geo(q: str) -> dict[str, Any]:
+    hit = resolve_place(q)
+    if not hit:
+        raise HTTPException(status_code=404, detail="未匹配到中国地名；请手动填经度")
+    return hit
 
 
 @app.get("/api/demo")

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from pipeline.engines import qimen_payload, run_bazi, run_liuyao, run_tarot, run_yinyuan, tarot_seed, tarot_time_factor  # noqa: E402
+from pipeline.geo import resolve_place  # noqa: E402
 from pipeline.prompt import build_prompt  # noqa: E402
 from pipeline.report import render_report  # noqa: E402
 from pipeline.run_case import CaseError, load_case, validate_case  # noqa: E402
@@ -54,6 +55,12 @@ class TestCaseLoading(unittest.TestCase):
 
 
 class TestEngines(unittest.TestCase):
+    def test_place_resolves_to_county_longitude(self):
+        hit = resolve_place("广西壮族自治区南宁市宾阳县")
+        self.assertIsNotNone(hit)
+        self.assertAlmostEqual(hit["longitude"], 108.9343, places=2)
+        self.assertEqual(hit["name"], "宾阳县")
+
     def test_qimen_payload_uses_location_and_interview(self):
         case = load_case(DEMO)
         case["question"].update({

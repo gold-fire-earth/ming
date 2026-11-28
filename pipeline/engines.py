@@ -16,6 +16,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .geo import resolve_place
+
 ROOT = Path(__file__).resolve().parent.parent
 VENV_PYTHON = ROOT / ".venv" / "bin" / "python"
 PYTHON = os.environ.get("MING_PYTHON") or (
@@ -117,8 +119,13 @@ def run_bazi(case: dict[str, Any]) -> tuple[list[str], Any]:
         _gender_flag(case),
         "--json",
     ]
-    if birth.get("longitude") is not None:
-        cmd += ["--longitude", str(birth["longitude"])]
+    longitude = birth.get("longitude")
+    if longitude is None and birth.get("place"):
+        hit = resolve_place(birth.get("place"))
+        if hit:
+            longitude = hit["longitude"]
+    if longitude is not None:
+        cmd += ["--longitude", str(longitude)]
     if birth.get("zi_rule") in ("next", "same"):
         cmd += ["--zi", birth["zi_rule"]]
     if question_year(case):

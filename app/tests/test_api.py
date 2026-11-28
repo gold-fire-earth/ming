@@ -47,6 +47,13 @@ class TestHealthAndDemo(unittest.TestCase):
         self.assertIn("liuyao", body["engines"])
         self.assertIn("yinyuan", body["engines"])
 
+    def test_geo_lookup(self):
+        response = CLIENT.get("/api/geo", params={"q": "浙江杭州"})
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertAlmostEqual(body["longitude"], 120.16, places=1)
+        self.assertEqual(body["source"], "GeoNames CN (CC BY 4.0)")
+
     def test_demo_case(self):
         response = CLIENT.get("/api/demo", params={"case": "demo-002"})
         self.assertEqual(response.status_code, 200)
@@ -108,6 +115,16 @@ class TestRun(unittest.TestCase):
         payload["question"] = {**PAYLOAD["question"], "text": ""}
         response = CLIENT.post("/api/run", json=payload)
         self.assertEqual(response.status_code, 422)
+
+    def test_build_case_auto_fills_bazi_longitude(self):
+        payload = dict(PAYLOAD)
+        payload["engines"] = ["bazi"]
+        payload["subject"] = {
+            "gender": "男",
+            "birth": {"date": "1998-03-04", "time": "08:30", "place": "浙江杭州"},
+        }
+        case = build_case(CasePayload.model_validate(payload))
+        self.assertIsNotNone(case["subject"]["birth"]["longitude"])
 
     def test_build_case_normalizes_naive_time_to_cst(self):
         case = build_case(CasePayload.model_validate(PAYLOAD))

@@ -65,7 +65,7 @@
 - 实际调用 qimen_cli：demo-003 输入城市杭州，输出 normalized_input.city=杭州，局数 2，识别格局 16 条。
 - build_prompt：包含工作协议、主用神、必查清单、访谈字段；长度约 15K。
 - qimen-only 无生辰 API 测试：200，qimen ok，normalized city=杭州。
-- 48 个测试通过。
+- 51 个测试通过。
 
 ## 四、仍待解决
 
