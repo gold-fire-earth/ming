@@ -95,6 +95,12 @@ class Question(BaseModel):
     type: str = "综合"
     asked_at: str | None = Field(default=None, description="ISO 时间；不带时区按东八区处理")
     city: str | None = None
+    country: str | None = None
+    timezone: str | None = None
+    goal: str | None = Field(default=None, max_length=120, description="访谈：最想判断什么")
+    stage: str | None = Field(default=None, max_length=120, description="访谈：事情进展到哪一步")
+    mode: Literal["brief", "detail"] = "brief"
+    target_gender: Literal["男", "女"] | None = None
 
 
 class Tarot(BaseModel):

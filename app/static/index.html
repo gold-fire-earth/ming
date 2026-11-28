@@ -174,6 +174,56 @@
                 </div>
               </div>
 
+              <div class="qimen-interview" id="qimen-interview" hidden>
+                <div class="row two">
+                  <div class="field">
+                    <label for="qimen_goal">最想判断</label>
+                    <select id="qimen_goal" name="qimen_goal">
+                      <option value="综合判断">综合判断</option>
+                      <option value="能不能成">能不能成</option>
+                      <option value="什么时候动">什么时候动</option>
+                      <option value="选哪一边">选哪一边</option>
+                      <option value="要避开什么">要避开什么</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="qimen_stage">事情进展</label>
+                    <select id="qimen_stage" name="qimen_stage">
+                      <option value="刚开始">刚开始</option>
+                      <option value="进行中" selected>进行中</option>
+                      <option value="卡住了">卡住了</option>
+                      <option value="等结果">等结果</option>
+                      <option value="已经发生">已经发生</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="row two">
+                  <div class="field">
+                    <label for="qimen_mode">讲解方式</label>
+                    <select id="qimen_mode" name="qimen_mode">
+                      <option value="brief">直接结论</option>
+                      <option value="detail">详细讲解</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="question_city">起局城市</label>
+                    <input id="question_city" name="question_city" type="text" autocomplete="off" placeholder="如 杭州">
+                  </div>
+                </div>
+
+                <div class="field" id="qimen-target-field" hidden>
+                  <label for="qimen_target_gender">对方性别</label>
+                  <select id="qimen_target_gender" name="qimen_target_gender">
+                    <option value="">未确定</option>
+                    <option value="女">女</option>
+                    <option value="男">男</option>
+                  </select>
+                </div>
+
+                <p class="hint">奇门先确认事项、时间、城市与判断目标；缺一项都会在解读里标成未知。</p>
+              </div>
+
               <p class="hint">奇门、六爻、塔罗会用到起问时间；八字、紫微只看生辰。</p>
             </fieldset>
           </section>

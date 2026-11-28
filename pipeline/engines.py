@@ -144,11 +144,15 @@ def run_bazi_classic(case: dict[str, Any]) -> tuple[list[str], str]:
     return cmd, _run(cmd)
 
 
-def run_qimen(case: dict[str, Any], outdir: Path) -> tuple[list[str], Any]:
-    """奇门遁甲：先用脚本排盘，JSON 内含 ruleset 口径块。"""
+def qimen_payload(case: dict[str, Any]) -> dict[str, Any]:
+    """把访谈结果整理成上游 qimen_cli 的输入。
+
+    上游要求 location 是对象；只写平铺 city 会被忽略。
+    访谈里的 goal/stage/mode 不进排盘脚本，留给提示词编译器使用。
+    """
     q = case.get("question", {})
     asked = asked_at(case)
-    payload = {
+    return {
         "time_input": {
             "year": asked.year,
             "month": asked.month,
@@ -156,10 +160,20 @@ def run_qimen(case: dict[str, Any], outdir: Path) -> tuple[list[str], Any]:
             "hour": asked.hour,
             "minute": asked.minute,
         },
+        "calendar_type": "solar",
         "question_type": q.get("type", ""),
         "question_goal": q.get("text", ""),
-        "city": q.get("city", ""),
+        "location": {
+            "country": q.get("country") or "中国",
+            "city": q.get("city") or "",
+            "timezone": q.get("timezone") or "Asia/Shanghai",
+        },
     }
+
+
+def run_qimen(case: dict[str, Any], outdir: Path) -> tuple[list[str], Any]:
+    """奇门遁甲：先用脚本排盘，JSON 内含 ruleset 口径块。"""
+    payload = qimen_payload(case)
     inp = outdir / "qimen_input.json"
     out = outdir / "qimen.json"
     inp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")

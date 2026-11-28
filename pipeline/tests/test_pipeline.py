@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
-from pipeline.engines import run_bazi, run_liuyao, run_tarot, run_yinyuan, tarot_seed, tarot_time_factor  # noqa: E402
+from pipeline.engines import qimen_payload, run_bazi, run_liuyao, run_tarot, run_yinyuan, tarot_seed, tarot_time_factor  # noqa: E402
 from pipeline.prompt import build_prompt  # noqa: E402
 from pipeline.report import render_report  # noqa: E402
 from pipeline.run_case import CaseError, load_case, validate_case  # noqa: E402
@@ -41,6 +41,20 @@ class TestCaseLoading(unittest.TestCase):
 
 
 class TestEngines(unittest.TestCase):
+    def test_qimen_payload_uses_location_and_interview(self):
+        case = load_case(DEMO)
+        case["question"].update({
+            "city": "杭州",
+            "goal": "能不能成",
+            "stage": "进行中",
+            "mode": "detail",
+        })
+        payload = qimen_payload(case)
+        self.assertEqual(payload["location"]["city"], "杭州")
+        self.assertEqual(payload["location"]["timezone"], "Asia/Shanghai")
+        self.assertEqual(payload["calendar_type"], "solar")
+        self.assertEqual(payload["question_type"], case["question"]["type"])
+
     def test_bazi_pillars_match_zero_dep_engine(self):
         case = load_case(DEMO)
         _, data = run_bazi(case)
@@ -130,6 +144,25 @@ class TestPrompt(unittest.TestCase):
         self.assertIn("硬性规则", prompt)
         self.assertNotIn("/Users/", prompt)
         self.assertNotIn("duration_ms", prompt)
+
+
+class TestQimenPrompt(unittest.TestCase):
+    def test_qimen_prompt_has_workflow_and_checks(self):
+        case = load_case(DEMO)
+        case["question"].update({
+            "type": "事业",
+            "city": "杭州",
+            "goal": "能不能成",
+            "stage": "进行中",
+            "mode": "detail",
+        })
+        prompt = build_prompt(case, {"qimen": {"ok": True, "data": {"chart": {}}}})
+        self.assertIn("奇门解盘工作协议", prompt)
+        self.assertIn("主用神：开门", prompt)
+        self.assertIn("能不能成", prompt)
+        self.assertIn("门迫", prompt)
+        self.assertIn("已确认信息与未知信息", prompt)
+        self.assertIn("杭州", prompt)
 
 
 class TestReport(unittest.TestCase):

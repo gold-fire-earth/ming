@@ -272,6 +272,22 @@ function stepsForEngines(engines = selectedEngines()) {
   return steps;
 }
 
+function refreshQimenFields() {
+  const box = $('#qimen-interview');
+  if (!box) return;
+  const isQimen = selectedEngines().includes('qimen');
+  box.hidden = !isQimen || currentStep !== 'question';
+  const target = $('#qimen-target-field');
+  if (target) target.hidden = field('qtype').value !== '感情';
+  if (isQimen) {
+    const city = field('question_city');
+    const place = field('place');
+    if (city && !city.value.trim() && place && place.value.trim()) {
+      city.value = place.value.trim();
+    }
+  }
+}
+
 function refreshSteps() {
   const steps = stepsForEngines();
   if (!steps.includes(currentStep)) currentStep = 'engines';
@@ -315,6 +331,7 @@ function refreshSteps() {
   };
   const hint = $('#step-hint');
   if (hint) hint.textContent = hints[currentStep] || '';
+  refreshQimenFields();
 }
 
 function validateStep(key) {
@@ -339,6 +356,11 @@ function validateStep(key) {
       return fail('写一句眼下想问的事。', 'question');
     }
     if (!field('asked_at').value) field('asked_at').value = defaultAskedAt();
+    if (selectedEngines().includes('qimen')) {
+      if (!String(field('question_city').value || '').trim()) {
+        return fail('奇门需要起局城市；写不下具体地点，至少写到市。', 'question_city');
+      }
+    }
   }
 
   if (key === 'house') {
@@ -432,7 +454,12 @@ function buildPayload() {
     question: {
       text: question,
       type: String(data.get('qtype') || '综合'),
-      asked_at: String(data.get('asked_at') || '') || null
+      asked_at: String(data.get('asked_at') || '') || null,
+      city: String(data.get('question_city') || '').trim() || null,
+      goal: String(data.get('qimen_goal') || '').trim() || null,
+      stage: String(data.get('qimen_stage') || '').trim() || null,
+      mode: String(data.get('qimen_mode') || 'brief'),
+      target_gender: String(data.get('qimen_target_gender') || '') || null
     },
     tarot: { spread: 'three' },
     engines
@@ -883,6 +910,11 @@ async function loadDemo(thenRun, caseId) {
     field('asked_at').value = demo.question && demo.question.asked_at
       ? demo.question.asked_at.slice(0, 16)
       : defaultAskedAt();
+    field('question_city').value = (demo.question && demo.question.city) || '';
+    field('qimen_goal').value = (demo.question && demo.question.goal) || '综合判断';
+    field('qimen_stage').value = (demo.question && demo.question.stage) || '进行中';
+    field('qimen_mode').value = (demo.question && demo.question.mode) || 'brief';
+    field('qimen_target_gender').value = (demo.partner && demo.partner.gender) || '';
 
     field('facing').value = '';
     field('move_in_year').value = '';
@@ -1018,6 +1050,8 @@ function init() {
   });
 
   field('asked_at').value = defaultAskedAt();
+
+  field('qtype').addEventListener('change', refreshQimenFields);
 
   stepBack.addEventListener('click', () => {
     const steps = stepsForEngines();

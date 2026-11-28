@@ -112,21 +112,20 @@ def _compact_ziwei(data: dict[str, Any]) -> dict[str, Any]:
 
 def _compact_qimen(data: dict[str, Any]) -> dict[str, Any]:
     chart = data.get("chart") or {}
-    palaces = []
-    for palace in chart.get("palaces") or []:
-        palaces.append(
-            {
-                "palace": palace.get("palace"),
-                "trigram": palace.get("trigram"),
-                "is_center": palace.get("is_center"),
-                "earth_stem": palace.get("earth_stem"),
-                "sky_stem": palace.get("sky_stem"),
-                "star": palace.get("star"),
-                "door": palace.get("door"),
-                "god": palace.get("god"),
-            }
-        )
+    palace_keys = (
+        "palace", "name", "direction", "trigram", "element",
+        "earth_stem", "sky_stem", "sky_stems", "stem_relation",
+        "hosted_sky_stem", "hosted_stem_relation",
+        "star", "hosted_star", "star_element", "star_palace_relation",
+        "door", "door_element", "door_palace_relation", "god",
+        "is_center", "hosts_center", "hosts_center_sky", "hosting_note",
+    )
+    palaces = [
+        {key: palace.get(key) for key in palace_keys}
+        for palace in chart.get("palaces") or []
+    ]
     return {
+        "normalized_input": data.get("normalized_input"),
         "ruleset": data.get("ruleset"),
         "calendar": data.get("calendar"),
         "ganzhi": data.get("ganzhi"),
@@ -135,13 +134,24 @@ def _compact_qimen(data: dict[str, Any]) -> dict[str, Any]:
             "yuan": chart.get("yuan"),
             "ju_number": chart.get("ju_number"),
             "xunshou": chart.get("xunshou"),
+            "hidden_yi": chart.get("hidden_yi"),
+            "kongwang": chart.get("kongwang"),
+            "kongwang_palaces": chart.get("kongwang_palaces"),
+            "day_kongwang": chart.get("day_kongwang"),
+            "day_kongwang_palaces": chart.get("day_kongwang_palaces"),
+            "time_stem_visible": chart.get("time_stem_visible"),
+            "day_stem": chart.get("day_stem"),
+            "year_stem": chart.get("year_stem"),
+            "month_stem": chart.get("month_stem"),
+            "hour_yima": chart.get("hour_yima"),
+            "day_yima": chart.get("day_yima"),
             "zhifu": chart.get("zhifu"),
             "zhishi": chart.get("zhishi"),
-            "kongwang": chart.get("kongwang"),
-            "day_kongwang": chart.get("day_kongwang"),
             "center_hosting": chart.get("center_hosting"),
-            "palaces": palaces,
+            "door_index": chart.get("door_index"),
+            "star_index": chart.get("star_index"),
             "detected_patterns": chart.get("detected_patterns"),
+            "palaces": palaces,
         },
         "warnings": data.get("warnings"),
     }
@@ -187,6 +197,66 @@ def compact_results(results: dict[str, Any]) -> dict[str, Any]:
     return compact
 
 
+QIMEN_USE_GOD = {
+    "事业": "主用神：开门；辅助：值符、日干。先看开门是否得力、日干与开门的关系、值符是否给到主导权。",
+    "财运": "主用神：生门；辅助：戊、日干。先看生门是否受制、戊是否稳、日干能否接住财。",
+    "学业": "主用神：景门、天辅；辅助：丁。先看文书/考试相关宫位是否受制。",
+    "健康": "主用神：天芮、死门；辅助：日干。只谈趋势，必须附现实就医建议。",
+    "出行": "主用神：目标方位所在宫；辅助：开门、生门、值符。先明确方位与目的。",
+    "诉讼": "主用神：开门、惊门；辅助：天心、值符。先区分原告/被告与诉求。",
+    "感情": "感情用神先看对象性别：男问女取乙，女问男取庚；同性关系优先取六合；辅助看日干与时干。对象性别未知时先声明未知，不得擅自假定。",
+    "综合": "先以日干为求测者、时干为所问之事，再按最想判断的目标补主用神；不要一次堆很多用神。",
+}
+
+
+def _qimen_guidance(case: dict[str, Any]) -> str:
+    question = case.get("question") or {}
+    subject = case.get("subject") or {}
+    qtype = str(question.get("type") or "综合")
+    goal = str(question.get("goal") or "未填写")
+    stage = str(question.get("stage") or "未填写")
+    mode = "详细讲解" if question.get("mode") == "detail" else "直接结论"
+    city = str(question.get("city") or "未填写")
+    target = str(question.get("target_gender") or "未填写")
+    use_god = QIMEN_USE_GOD.get(qtype, QIMEN_USE_GOD["综合"])
+    return f"""## 奇门解盘工作协议（先走完，再下判断）
+
+### 已确认
+- 求测者性别：{subject.get("gender") or "未填写"}
+- 所问：{question.get("text") or "未填写"}
+- 事项类型：{qtype}
+- 最想判断：{goal}
+- 当前进展：{stage}
+- 起局地点：{city}
+- 对方性别：{target}
+- 输出方式：{mode}
+
+### 取用神
+{use_god}
+
+### 必查清单
+1. 先核对 normalized_input / calendar / ganzhi / 局式；时间、时区、地点不一致时先声明。
+2. 日干落宫 = 求测者；时干落宫 = 所问之事。先说明两者关系，再谈吉凶。
+3. 值符、值使必须分别看落宫，不要默认同宫；中宫寄坤与天禽随天芮要说明。
+4. 主用神所在宫：门、星、神、天地盘干、门宫关系、星宫关系逐项看；门迫/门受制要分清。
+5. 空亡分时旬空与日旬空；驿马分时马与日马；反吟/伏吟/门反吟整盘合并说明。
+6. 脚本 warnings 和 detected_patterns 必须逐条转成白话，不得省略凶格。
+7. 输出前检查：是否引用了具体宫位与字段；是否把“空亡”误说成“必败”；是否给了现实边界。
+
+### 输出结构（反馈）
+1. 已确认信息与未知信息
+2. 规则与默认项
+3. 盘面摘要（局式、四柱、值符值使、空亡、驿马）
+4. 主用神与取用理由
+5. 关键依据（宫位、门星神、天地盘、格局）
+6. 核心判断（能/不能/何时/哪边/避开什么）
+7. 方位、时机、可执行动作
+8. 边界声明；健康/法律/财务/重大决策必须附现实建议
+
+如果访谈字段缺失，直接写明缺什么、会对结论造成什么限制；不要用模型猜测补齐。
+"""
+
+
 def build_prompt(case: dict[str, Any], results: dict[str, Any]) -> str:
     subject = case.get("subject") or {}
     question = case.get("question") or {}
@@ -204,9 +274,9 @@ def build_prompt(case: dict[str, Any], results: dict[str, Any]) -> str:
         "charts": compact_results(results),
     }
     body = json.dumps(facts, ensure_ascii=False, indent=2)
-    return (
-        SYSTEM
-        + "\n盘面 JSON（只读，不要修改）：\n"
-        + body
-        + "\n\n请按上述要求输出解读。"
-    )
+    parts = [SYSTEM]
+    if "qimen" in facts["charts"]:
+        parts.append(_qimen_guidance(case))
+    parts.append("盘面 JSON（只读，不要修改）：\n" + body)
+    parts.append("请按上述要求输出解读。")
+    return "\n".join(parts)
