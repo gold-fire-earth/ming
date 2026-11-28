@@ -8,5 +8,6 @@
   - app-desktop.png / app-mobile.png：工作台 v2 对象页（分步表单 + 同高）
   - app-result.png：工作台 v2 结果页（盘成题记 + 栏内滚动）
   - qimen-interview.png：奇门单流派访谈页（目标 / 进展 / 方式 / 城市）
+  - qimen-result.png：只选奇门、不填生辰的结果页
 
 当前规范见 [../DESIGN.md](../DESIGN.md)；验收清单见 [../ui-review.md](../ui-review.md)。
