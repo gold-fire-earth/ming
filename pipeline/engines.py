@@ -119,6 +119,8 @@ def run_bazi(case: dict[str, Any]) -> tuple[list[str], Any]:
     ]
     if birth.get("longitude") is not None:
         cmd += ["--longitude", str(birth["longitude"])]
+    if birth.get("zi_rule") in ("next", "same"):
+        cmd += ["--zi", birth["zi_rule"]]
     if question_year(case):
         cmd += ["--year", str(question_year(case))]
     return cmd, _run_json(cmd)

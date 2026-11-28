@@ -36,6 +36,8 @@ SYSTEM = """你是一位严谨的传统术数解读助手。用户给你一份�
 
 def _compact_bazi(data: dict[str, Any]) -> dict[str, Any]:
     return {
+        "moment": data.get("moment"),
+        "zi_alt": data.get("zi_alt"),
         "lunar": data.get("lunar"),
         "gender": data.get("gender"),
         "zi_rule": data.get("zi_rule"),
@@ -257,6 +259,18 @@ def _qimen_guidance(case: dict[str, Any]) -> str:
 """
 
 
+def _bazi_guidance(case: dict[str, Any]) -> str:
+    birth = (case.get("subject") or {}).get("birth") or {}
+    zi_rule = "23:00 换日" if birth.get("zi_rule", "next") == "next" else "00:00 换日"
+    solar = "真太阳时" if birth.get("longitude") is not None else "北京时间"
+    return f"""## 八字时间口径（先核对，再解盘）
+- 出生钟表时间：{birth.get("date") or "—"} {birth.get("time") or "—"}
+- 时柱口径：{solar}；子时：{zi_rule}
+- 若 JSON 中有 zi_alt，说明生于 23 点后、换日两派并存；必须先说明本盘采用哪一派，再给另一派的日柱/时柱差异，不能只报一个。
+- 出生时间不确定或位于时辰边界时，先声明“时柱可能不稳”，不要把时柱结论说死。
+"""
+
+
 def build_prompt(case: dict[str, Any], results: dict[str, Any]) -> str:
     subject = case.get("subject") or {}
     question = case.get("question") or {}
@@ -275,6 +289,8 @@ def build_prompt(case: dict[str, Any], results: dict[str, Any]) -> str:
     }
     body = json.dumps(facts, ensure_ascii=False, indent=2)
     parts = [SYSTEM]
+    if "bazi" in facts["charts"]:
+        parts.append(_bazi_guidance(case))
     if "qimen" in facts["charts"]:
         parts.append(_qimen_guidance(case))
     parts.append("盘面 JSON（只读，不要修改）：\n" + body)

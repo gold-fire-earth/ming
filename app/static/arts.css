@@ -148,6 +148,15 @@
 
 /* 八字 · 四柱命盘 ------------------------------------------------------ */
 
+.bazi-alt {
+  margin: 10px 0 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--fs-micro);
+  line-height: 1.7;
+}
+
 .bazi-board {
   display: flex;
   flex-direction: column;

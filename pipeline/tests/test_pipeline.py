@@ -68,6 +68,26 @@ class TestEngines(unittest.TestCase):
         self.assertEqual(payload["calendar_type"], "solar")
         self.assertEqual(payload["question_type"], case["question"]["type"])
 
+    def test_bazi_true_solar_and_zi_rule_change_day_hour(self):
+        # 上游 same 口径：晚子不换日，时干按次日；这是流派口径，不是手算的甲子。
+        case = load_case(DEMO)
+        case["subject"]["birth"].update({
+            "date": "1995-06-15",
+            "time": "00:05",
+            "longitude": 108.93,
+            "zi_rule": "same",
+        })
+        _, solar = run_bazi(case)
+        self.assertEqual([p["ganzhi"] for p in solar["pillars"]], ["庚辰", "戊寅", "甲寅", "丙子"])
+        self.assertIsNotNone(solar["moment"]["solar"])
+        self.assertEqual(solar["zi_alt"]["day"], "乙卯")
+        self.assertEqual(solar["zi_alt"]["time"], "丙子")
+
+        case["subject"]["birth"]["longitude"] = None
+        case["subject"]["birth"]["zi_rule"] = "next"
+        _, standard = run_bazi(case)
+        self.assertEqual([p["ganzhi"] for p in standard["pillars"]], ["庚辰", "戊寅", "乙卯", "丙子"])
+
     def test_bazi_pillars_match_zero_dep_engine(self):
         case = load_case(DEMO)
         _, data = run_bazi(case)
@@ -154,6 +174,8 @@ class TestPrompt(unittest.TestCase):
         self.assertIn("不要重新排盘", prompt)
         self.assertIn("健康、法律、财务、求职", prompt)
         self.assertIn("戊寅", prompt)
+        self.assertIn("八字时间口径", prompt)
+        self.assertIn("时柱口径", prompt)
         self.assertIn("硬性规则", prompt)
         self.assertNotIn("/Users/", prompt)
         self.assertNotIn("duration_ms", prompt)

@@ -86,6 +86,13 @@ function board(data) {
   return `<div class="bazi-board">${rows.join('')}</div>`;
 }
 
+function ziAltNote(data) {
+  const alt = data.zi_alt;
+  if (!alt) return '';
+  return '<p class="bazi-alt">另一说：日柱 ' + esc(alt.day || '—') +
+    ' · 时柱 ' + esc(alt.time || '—') + '（' + esc(alt.rule_desc || '') + '）</p>';
+}
+
 function wuxingRing(data) {
   const counts = data.wuxing_count || {};
   const hidden = data.wuxing_hidden || {};
@@ -202,8 +209,12 @@ export function render(data) {
   const pillars = data.pillars || [];
   const dayPillar = pillars[2] || {};
   const noteBits = [];
+  const moment = data.moment || {};
   if (data.day_gan) noteBits.push('日主 ' + data.day_gan);
   if (dayPillar.ganzhi) noteBits.push(esc(dayPillar.ganzhi));
+  if (moment.solar) noteBits.push('真太阳时 ' + String(moment.solar).slice(11, 16));
+  else if (moment.clock) noteBits.push('北京时间');
+  if (data.zi_rule) noteBits.push(data.zi_rule === 'same' ? '00:00换日' : '23:00换日');
   if (data.siling && data.siling.ruler) noteBits.push('司令 ' + data.siling.ruler);
   if (data.mingua && data.mingua.gua) noteBits.push('命卦 ' + data.mingua.gua + '（' + (data.mingua.group || '') + '）');
 
@@ -213,7 +224,7 @@ export function render(data) {
     artSection({
       title: '四柱命盘',
       note: noteBits.join(' · '),
-      fig: board(data),
+      fig: board(data) + ziAltNote(data),
       table: dataTable(
         ['柱', '干支', '天干十神', '藏干', '纳音', '长生', '旬空'],
         pillars.map((pillar) => [

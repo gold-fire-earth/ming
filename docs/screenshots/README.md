@@ -10,5 +10,7 @@
   - qimen-interview.png：奇门单流派访谈页（目标 / 进展 / 方式 / 城市）
   - qimen-result.png：只选奇门、不填生辰的结果页
   - qimen-plan.png：解读 tab 里的奇门解盘路径卡片
+  - bazi-options.png：八字真太阳时 / 子时换日口径
+  - bazi-time-result.png：真太阳时结果与「另一说」提示
 
 当前规范见 [../DESIGN.md](../DESIGN.md)；验收清单见 [../ui-review.md](../ui-review.md)。

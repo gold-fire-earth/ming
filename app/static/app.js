@@ -275,6 +275,12 @@ function stepsForEngines(engines = selectedEngines()) {
   return steps;
 }
 
+function refreshBaziOptions() {
+  const box = $('#bazi-options');
+  if (!box) return;
+  box.hidden = !selectedEngines().includes('bazi');
+}
+
 function refreshQimenFields() {
   const box = $('#qimen-interview');
   if (!box) return;
@@ -336,6 +342,7 @@ function refreshSteps() {
   };
   const hint = $('#step-hint');
   if (hint) hint.textContent = hints[currentStep] || '';
+  refreshBaziOptions();
   refreshQimenFields();
 }
 
@@ -443,6 +450,11 @@ function buildPayload() {
   const gender = usesSubject
     ? String(data.get('gender') || '男')
     : String(data.get('qimen_self_gender') || data.get('gender') || '男');
+  const longitudeText = String(data.get('longitude') || '').trim();
+  const longitude = longitudeText ? Number(longitudeText) : null;
+  if (longitudeText && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) {
+    throw new Error('经度请填 -180 到 180 之间的数字，例如 108.93。');
+  }
 
   const payload = {
     id: state.presetId || null,
@@ -453,7 +465,9 @@ function buildPayload() {
       birth: {
         date: usesSubject ? date : null,
         time: usesSubject ? (String(data.get('time') || '') || null) : null,
-        place: usesSubject ? (String(data.get('place') || '').trim() || null) : null
+        place: usesSubject ? (String(data.get('place') || '').trim() || null) : null,
+        longitude: usesSubject ? longitude : null,
+        zi_rule: String(data.get('zi_rule') || 'next')
       }
     },
     question: {
@@ -968,6 +982,8 @@ async function loadDemo(thenRun, caseId) {
     field('date').value = demo.subject.birth.date || '';
     field('time').value = demo.subject.birth.time || '';
     field('place').value = demo.subject.birth.place || '';
+    field('longitude').value = demo.subject.birth.longitude ?? '';
+    field('zi_rule').value = demo.subject.birth.zi_rule || 'next';
     field('question').value = (demo.question && demo.question.text) || '';
     field('qtype').value = (demo.question && demo.question.type) || '综合';
     field('asked_at').value = demo.question && demo.question.asked_at

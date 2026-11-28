@@ -55,6 +55,7 @@ class Birth(BaseModel):
     time: str | None = Field(default=None, description="出生钟点 HH:MM；不确定可留空")
     place: str | None = None
     longitude: float | None = Field(default=None, description="东经为正；给出后按真太阳时排时柱")
+    zi_rule: Literal["next", "same"] = Field(default="next", description="子时换日：next=23:00 起换日；same=00:00 换日")
 
     @field_validator("date")
     @classmethod
