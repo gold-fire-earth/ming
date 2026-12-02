@@ -102,7 +102,7 @@ ming/
 - `pipeline/tests/`：案例校验、四柱交叉校验、六爻可复现、抽牌可复现、生肖矩阵、提示词边界、报告结构，15 个用例。
 - `app/tests/`：健康检查、demo 路径、路径穿越、起盘字段、校验、时区、LLM 配置（config.env 解析 / 环境变量覆盖 / 占位符 / HTTP mock），27 个用例。
 
-现有示例：`demo-003`（王麻子，1998-03-04 08:30，五术）、`demo-002`（七术全开：虚构住宅与对方，生肖三合 + 双星到向）。私案 `me-001` 只留本地，不作为前端示例。
+现有示例：`demo-003`（王麻子，1998-03-04 08:30，五术）、`demo-002`（七术全开：虚构住宅与对方，生肖三合 + 双星到向）。私案只留本地、不进仓库，也不作为前端示例。
 
 解读工作流的现状和后续方案见 [docs/INTERPRETATION.md](docs/INTERPRETATION.md)；奇门单流派第一版试点的数据/流程/反馈见 [docs/QIMEN-PILOT.md](docs/QIMEN-PILOT.md)；八字时间口径见 [docs/BAZI-TIME.md](docs/BAZI-TIME.md)。
 
