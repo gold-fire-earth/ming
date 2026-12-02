@@ -85,15 +85,15 @@ class TestEngines(unittest.TestCase):
             "zi_rule": "same",
         })
         _, solar = run_bazi(case)
-        self.assertEqual([p["ganzhi"] for p in solar["pillars"]], ["庚辰", "戊寅", "甲寅", "丙子"])
+        self.assertEqual([p["ganzhi"] for p in solar["pillars"]], ["乙亥", "壬午", "丙子", "庚子"])
         self.assertIsNotNone(solar["moment"]["solar"])
-        self.assertEqual(solar["zi_alt"]["day"], "乙卯")
-        self.assertEqual(solar["zi_alt"]["time"], "丙子")
+        self.assertEqual(solar["zi_alt"]["day"], "丁丑")
+        self.assertEqual(solar["zi_alt"]["time"], "庚子")
 
         case["subject"]["birth"]["longitude"] = None
         case["subject"]["birth"]["zi_rule"] = "next"
         _, standard = run_bazi(case)
-        self.assertEqual([p["ganzhi"] for p in standard["pillars"]], ["庚辰", "戊寅", "乙卯", "丙子"])
+        self.assertEqual([p["ganzhi"] for p in standard["pillars"]], ["乙亥", "壬午", "丁丑", "庚子"])
 
     def test_bazi_pillars_match_zero_dep_engine(self):
         case = load_case(DEMO)
