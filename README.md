@@ -1,6 +1,6 @@
 # ming · 六个开源「AI 术数」Skill 本地研究目录
 
-> 位置：`~/code/mine/ming`（2026-11-27 从笔记库 `~/life/08-玄学skills` 迁出，笔记库不适合研究这类东西）
+> 位置：`~/code/projects/ming`（2026-11-27 从笔记库 `~/life/08-玄学skills` 迁出，笔记库不适合研究这类东西）
 > 来源：公众号文章《AI 连玄学也 Skill 化了》（5 张图 / 6 个仓库），codeload tarball 直取 main 分支
 > 定位：**娱乐与文化参考**。排盘可算，吉凶不可证；不构成现实决策依据，非专业建议。
 > 体积：约 156 MB（六个仓库 ~118 MB + .venv 38 MB）。
@@ -22,7 +22,7 @@
 ## 二、本机怎么跑
 
 ```bash
-cd ~/code/mine/ming
+cd ~/code/projects/ming
 
 # 02 八字（零依赖，首选）
 python3 bazi-skill/scripts/pai_pan.py --solar 1998-03-04 --hour 08:30 --sex 男 --place 浙江
@@ -132,16 +132,16 @@ ming/
 
 ```bash
 # 方式一：仓库自带的启动脚本（会读 config.env、带 --reload）
-cd ~/code/mine/ming
+cd ~/code/projects/ming
 ./dev.sh                        # http://127.0.0.1:8765
 PORT=8080 ./dev.sh              # 换端口
 
 # 方式二：直接用仓库里的虚拟环境（等价写法）
-cd ~/code/mine/ming
+cd ~/code/projects/ming
 ./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
 
 # 方式三：走模块入口（刚加的）
-cd ~/code/mine/ming
+cd ~/code/projects/ming
 ./.venv/bin/python -m app.main --port 8080
 ```
 

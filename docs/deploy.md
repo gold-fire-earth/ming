@@ -58,7 +58,7 @@ ming 是一个 FastAPI 服务 + 纯静态前端。前端只负责收集输入和
       --exclude 'Master-skill' \
       --exclude 'docs/screenshots' \
       --exclude 'config.env' \
-      ~/code/mine/ming/ ming@<SERVER_IP>:/opt/ming/
+      ~/code/projects/ming/ ming@<SERVER_IP>:/opt/ming/
 
 说明：
 
@@ -260,7 +260,7 @@ HTTPS 用 certbot：
       --exclude '__pycache__' --exclude '.pytest_cache' \
       --exclude 'Master-skill' --exclude 'docs/screenshots' \
       --exclude 'cases/*/outputs' \
-      ~/code/mine/ming/ ming@<SERVER_IP>:/opt/ming/
+      ~/code/projects/ming/ ming@<SERVER_IP>:/opt/ming/
 
 服务器：
 
